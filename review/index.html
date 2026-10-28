@@ -358,6 +358,7 @@
       const key = (p) => p.applied_at || p.reviewed_at || p.created_at || "";
       items = state.proposals.filter((p) => ["applied", "rejected", "failed"].includes(p.status)).sort((a, b) => (key(a) < key(b) ? 1 : -1)).slice(0, 150);
     } else items = state.proposals.filter((p) => p.status === state.filter);
+    if (state.filter === "pending" && state.canEdit && items.length) out.push(bulkBar(items));
     const EMPTY = {
       pending: ["Nothing to review", "New changes appear here after each check of your sources."],
       approved: ["Nothing waiting", "Approved changes wait here until the hourly run writes them in."],
@@ -366,6 +367,73 @@
     if (!items.length) out.push(h("div", { class: "empty" }, h("strong", null, EMPTY[state.filter][0]), EMPTY[state.filter][1]));
     for (const p of items) out.push(card(p));
     return out;
+  }
+
+  // What "Approve all" or "Reject all" (dflt) will do with each pending card, given what is open on it right now.
+  function bulkPlan(items, dflt, reason) {
+    return items.map((p) => {
+      const u = state.ui[p.id] || {};
+      if (u.mode === "reject") return { p, act: "reject", reason: (u.reason || "").trim() };
+      if (u.mode === "edit") {
+        const text = (u.draft != null ? u.draft : p.final_text || p.proposed_text || "").trim();
+        return { p, act: !text ? "skip" : text === (p.proposed_text || "").trim() ? "approve" : "edit", text };
+      }
+      return dflt === "reject" ? { p, act: "reject", reason: (reason || "").trim() } : { p, act: "approve" };
+    });
+  }
+
+  function bulkBar(items) {
+    const b = ui("_bulk");
+    const count = (plan, a) => plan.filter((x) => x.act === a).length;
+    const box = h("div", { class: "card" });
+    if (b.busy) {
+      box.append(h("p", { class: "status" }, "Saving " + b.done + " of " + b.total + "…"));
+    } else if (b.confirm) {
+      const plan = bulkPlan(items, b.confirm, b.reason);
+      const approve = count(plan, "approve") + count(plan, "edit"), edited = count(plan, "edit"), reject = count(plan, "reject"), skip = count(plan, "skip");
+      const a = approve ? "approve " + approve + (edited ? " (" + edited + " with your edits)" : "") : "";
+      const r = reject ? "reject " + reject : "";
+      const sentence = (b.confirm === "reject" ? [r, a] : [a, r]).filter(Boolean).join(" and ");
+      const reasonBox = b.confirm === "reject" ? h("input", { type: "text", id: "bulk-reason", placeholder: "Why? (optional, used for every card without its own reason)", "aria-label": "Reason for rejecting", oninput: (e) => (b.reason = e.target.value) }) : null;
+      if (reasonBox) reasonBox.value = b.reason || "";
+      box.append(h("p", null, sentence.charAt(0).toUpperCase() + sentence.slice(1) + "?" + (skip ? " " + skip + " card" + (skip > 1 ? "s" : "") + " with empty edits stay pending." : "")),
+        reasonBox,
+        h("div", { class: "actions" },
+          h("button", { class: "btn primary", onclick: () => runBulk(bulkPlan(items, b.confirm, b.reason)) }, "Yes, do it"),
+          h("button", { class: "btn quiet", onclick: () => { b.confirm = false; render(); } }, "Cancel")));
+    } else {
+      const nA = items.length - count(bulkPlan(items, "approve"), "reject") - count(bulkPlan(items, "approve"), "skip");
+      const nR = items.length - count(bulkPlan(items, "reject"), "approve") - count(bulkPlan(items, "reject"), "edit") - count(bulkPlan(items, "reject"), "skip");
+      box.append(h("div", { class: "actions" },
+          h("button", { class: "btn primary", onclick: () => { b.confirm = "approve"; render(); } }, "Approve all (" + nA + ")"),
+          h("button", { class: "btn", onclick: () => { b.confirm = "reject"; render(); focusLater("bulk-reason"); } }, "Reject all (" + nR + ")")),
+        h("p", { class: "status" }, "Edit or open Reject on any card first. Edited cards are approved with your version and cards with Reject open are rejected, whichever button you press."));
+    }
+    if (b.error) box.append(h("p", { class: "error" }, b.error));
+    return box;
+  }
+
+  async function runBulk(plan) {
+    const b = ui("_bulk");
+    const todo = plan.filter((x) => x.act !== "skip");
+    Object.assign(b, { busy: true, confirm: false, reason: "", done: 0, total: todo.length, error: "" });
+    render();
+    let ok = { approved: 0, rejected: 0 }, failed = 0;
+    for (const x of todo) {
+      const base = { reviewer: state.me, reviewed_at: now() };
+      const fields = x.act === "reject" ? Object.assign(base, { status: "rejected", reject_reason: x.reason })
+        : Object.assign(base, { status: "approved" }, x.act === "edit" ? { final_text: x.text } : {});
+      try {
+        await state.db.doc("proposals/" + x.p.id).update(fields);
+        delete state.ui[x.p.id];
+        ok[x.act === "reject" ? "rejected" : "approved"]++;
+      } catch (e) { failed++; ui(x.p.id).error = writeError(e); }
+      b.done++; render();
+    }
+    b.busy = false;
+    b.error = failed ? failed + " change" + (failed > 1 ? "s" : "") + " didn't save; they're still pending below with the reason." : "";
+    toast([ok.approved ? "Approved " + ok.approved : "", ok.rejected ? "rejected " + ok.rejected : ""].filter(Boolean).join(", ").replace(/^r/, "R") + (ok.approved ? ". Approved changes are written in at the next hourly run." : "."));
+    render();
   }
 
   // ---------- suggest ----------
