@@ -100,6 +100,7 @@ Use the RemoteTrigger tool (load the `schedule` skill for the request shape). At
 | `<Company> knowledge: ingest` | hourly at :30 (`30 * * * *`); it reads the sources only when the control panel's schedule says so | Sonnet | Bash, Read, Glob, Grep, ArtifactData, ToolSearch, WebFetch | `Follow ops/ingest.md in this repository exactly. Do not edit, commit or push any files. Your only writes are to the control panel database named in kb.yaml.` |
 | `<Company> knowledge: apply` | hourly at :00 (`0 * * * *`) | Opus | Bash, Read, Write, Edit, Glob, Grep, ArtifactData, ToolSearch | `Follow ops/apply.md in this repository exactly. Commit and push to the main branch itself, not to a new branch. If there is nothing approved and no new suggestion, stop immediately.` |
 
+- New tasks get every connector on the account by default. Check the create result: ingest should list only the connectors its sources need, and apply none. If apply lists any, send an update with `clear_mcp_connections: true`, because apply handles text that came from outside and should have no tools beyond the repo and the page.
 - Save both request bodies as `ops/routines.json`, commit and push.
 - Write each task's link (`https://claude.ai/code/routines/<id>`) into `config/settings.schedule.ingest_url` and `apply_url`, so the Activity tab can open them.
 - **If RemoteTrigger isn't available on this surface:** give the person the table above to fill in at claude.ai/code/routines, then New routine, one field at a time, and ask them to paste back the two routine links.
