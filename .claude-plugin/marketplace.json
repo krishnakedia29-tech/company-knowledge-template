@@ -1,0 +1,16 @@
+{
+  "name": "__SLUG__",
+  "owner": {
+    "name": "__COMPANY__"
+  },
+  "metadata": {
+    "description": "__COMPANY__ knowledge base for Claude."
+  },
+  "plugins": [
+    {
+      "name": "__SLUG__",
+      "source": "./",
+      "description": "__COMPANY__ knowledge base: products, positioning, clients, releases and voice, kept current from approved sources."
+    }
+  ]
+}

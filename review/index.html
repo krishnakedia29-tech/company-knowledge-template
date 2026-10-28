@@ -1,0 +1,817 @@
+<title>__COMPANY__ Knowledge Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: one reading column under a quiet masthead; tabs switch between the review queue and the controls. */
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --fg: #16202c;
+    --muted: #5a6677;
+    --line: #dce2ea;
+    --accent: #2343c4;
+    --accent-fg: #ffffff;
+    --ins-bg: #e5f4ea;
+    --ins-fg: #165c34;
+    --del-bg: #fbe9e7;
+    --del-fg: #962a22;
+    --internal-bg: #fdf1d8;
+    --internal-fg: #7a4d00;
+    --public-bg: #e1f1f3;
+    --public-fg: #0f5b66;
+    --warn-fg: #8a4b00;
+    --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1319; --surface: #171d25; --fg: #e5e9ef; --muted: #98a3b2; --line: #2a323d;
+      --accent: #8ea5ff; --accent-fg: #0f1319;
+      --ins-bg: #13301f; --ins-fg: #93deae; --del-bg: #3a1917; --del-fg: #ffa39a;
+      --internal-bg: #3a2c0d; --internal-fg: #f3c870; --public-bg: #0f3238; --public-fg: #86d5df;
+      --warn-fg: #f3c870;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1319; --surface: #171d25; --fg: #e5e9ef; --muted: #98a3b2; --line: #2a323d;
+    --accent: #8ea5ff; --accent-fg: #0f1319;
+    --ins-bg: #13301f; --ins-fg: #93deae; --del-bg: #3a1917; --del-fg: #ffa39a;
+    --internal-bg: #3a2c0d; --internal-fg: #f3c870; --public-bg: #0f3238; --public-fg: #86d5df;
+    --warn-fg: #f3c870;
+    color-scheme: dark;
+  }
+
+  body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--font-body); }
+  .wrap { max-width: 50rem; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+  .masthead { background: var(--surface); border-bottom: 1px solid var(--line); }
+  .masthead .wrap { padding-block: 28px 0; display: grid; gap: 6px; }
+  .eyebrow { margin: 0; font: 500 12px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 0; font: 700 clamp(26px, 5vw, 34px)/1.1 var(--font-display); text-wrap: balance; }
+  h2 { margin: 8px 0 0; font: 700 20px/1.2 var(--font-display); text-wrap: balance; }
+  .lede { margin: 0; color: var(--muted); max-width: 60ch; }
+  .tabs { display: flex; gap: 4px; margin-top: 18px; overflow-x: auto; }
+  .tab { appearance: none; border: 0; background: none; color: var(--muted); font: 500 14px/1 var(--font-body); padding: 12px 12px 13px; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 8px; align-items: center; }
+  .tab:hover { color: var(--fg); }
+  .tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+  .count { font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px 7px; }
+  .tab[aria-selected="true"] .count { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+
+  main.wrap { padding-block: 24px 64px; display: grid; gap: 16px; }
+  .note { margin: 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
+  .empty { padding: 40px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
+  .empty strong { display: block; color: var(--fg); font: 600 16px/1.3 var(--font-body); margin-bottom: 4px; }
+
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; justify-self: start; }
+  .seg button { appearance: none; border: 0; background: none; color: var(--muted); font: 500 14px/1 var(--font-body); padding: 8px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 16px; display: grid; gap: 12px; min-width: 0; }
+  .card.off { opacity: .75; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 13px; color: var(--muted); }
+  .pill { font: 500 12px/1 var(--font-body); padding: 5px 8px; border-radius: 999px; border: 1px solid transparent; }
+  .pill.internal { background: var(--internal-bg); color: var(--internal-fg); }
+  .pill.public, .pill.good { background: var(--public-bg); color: var(--public-fg); }
+  .pill.bad { background: var(--del-bg); color: var(--del-fg); }
+  .pill.conf, .pill.plain { border-color: var(--line); color: var(--warn-fg); }
+  .pill.plain { color: var(--muted); }
+  .card h3 { margin: 0; font: 600 17px/1.35 var(--font-body); text-wrap: balance; }
+  .where { margin: 0; font: 400 13px/1.4 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+
+  .redline { display: grid; gap: 8px; }
+  .redline > div { border-radius: 8px; padding: 10px 12px; min-width: 0; }
+  .redline .del { background: var(--del-bg); color: var(--del-fg); }
+  .redline .ins { background: var(--ins-bg); color: var(--ins-fg); }
+  .lbl { display: block; font: 500 11px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; color: var(--muted); }
+  .redline .lbl { color: inherit; opacity: .85; }
+  .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+
+  .why { margin: 0; }
+  .evidence { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--line); color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
+  .evidence cite { display: block; margin-top: 4px; font: 400 13px/1.4 var(--font-body); font-style: normal; }
+  a { color: var(--accent); }
+
+  dl.facts { margin: 0; display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: 6px 14px; }
+  dl.facts dt { color: var(--muted); font-size: 13px; padding-top: 1px; }
+  dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  @media (max-width: 520px) { dl.facts { grid-template-columns: 1fr; gap: 2px; } dl.facts dd { margin-bottom: 8px; } }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn { appearance: none; font: 500 14px/1 var(--font-body); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .btn.quiet { border-color: transparent; color: var(--muted); }
+  .btn.small { padding: 7px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn:focus-visible, .tab:focus-visible, .seg button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .status { margin: 0; font-size: 14px; color: var(--muted); }
+  .error { margin: 0; font-size: 14px; color: var(--del-fg); }
+  .ok { margin: 0; font-size: 14px; color: var(--ins-fg); }
+
+  textarea, input[type="text"], input[type="number"], input[type="date"], select { width: 100%; box-sizing: border-box; font: 400 15px/1.5 var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+  textarea { min-height: 5.5rem; resize: vertical; }
+  label.field { display: grid; gap: 6px; font-weight: 500; }
+  label.field small, .hint { font-weight: 400; color: var(--muted); font-size: 13px; }
+  label.check { display: inline-flex; gap: 8px; align-items: center; font-weight: 500; }
+  label.check input { width: 18px; height: 18px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 12px; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 0; display: grid; gap: 12px; min-width: 0; }
+  legend { padding: 0 6px; font: 500 12px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  form.card { gap: 14px; }
+
+  .code { display: flex; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 8px 12px; min-width: 0; }
+  .code code { flex: 1; font: 400 13px/1.5 var(--font-mono); overflow-x: auto; white-space: nowrap; }
+  ol.steps { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+
+  .run { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+  .run:first-of-type { border-top: 0; }
+  .run time { font: 400 13px/1.4 var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .run p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 500; max-width: calc(100% - 32px); }
+  @media (prefers-reduced-motion: no-preference) { .toast { transition: opacity .2s; } }
+</style>
+
+<header class="masthead">
+  <div class="wrap">
+    <p class="eyebrow">__COMPANY__ knowledge base</p>
+    <h1>Knowledge control panel</h1>
+    <p class="lede">Review what changed in your sources, choose what Claude learns from, and set the rules. Approved changes reach everyone's Claude within the hour.</p>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-review" data-view="review">Review <span class="count" id="n-pending">0</span></button>
+      <button class="tab" role="tab" id="tab-suggest" data-view="suggest">Suggest a change</button>
+      <button class="tab" role="tab" id="tab-sources" data-view="sources">Sources</button>
+      <button class="tab" role="tab" id="tab-rules" data-view="rules">Rules</button>
+      <button class="tab" role="tab" id="tab-activity" data-view="activity">Activity</button>
+      <button class="tab" role="tab" id="tab-install" data-view="install">Install</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="main" aria-live="polite">
+  <div class="empty"><strong>Loading</strong>The control panel appears as soon as the page connects.</div>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const COMPANY = "__COMPANY__", SLUG = "__SLUG__";
+  const state = {
+    db: null, user: null, mcp: null, me: null, canEdit: false, canWrite: null,
+    proposals: [], suggestions: [], sources: [], settings: null, runs: [], meta: null,
+    connectors: null, names: {}, ui: {}, view: "review", filter: "pending", loaded: false, unavailable: false,
+  };
+  const VIEWS = ["review", "suggest", "sources", "rules", "activity", "install"];
+  const KIND = { crm: "From the CRM", call: "From a call", doc: "From a document", web: "From a web page", suggestion: "Suggested on this page" };
+  const TYPES = {
+    "attio-crm": { label: "Attio clients", connector: "Attio", catchUp: false,
+      description: "Companies marked as clients in Attio, with what they use and their status.",
+      guidelines: "Keep one row per client with what they use and their status.",
+      settings: { lifecycle_value: "Customer", former_value: "Churned", fields: { industry: "", products: "", since: "" } } },
+    "attio-calls": { label: "Attio calls", connector: "Attio", catchUp: true,
+      description: "Recorded calls in Attio: what clients and prospects say.",
+      guidelines: "Look for recurring pains, objections, competitors, feature asks and what lands. Take product facts only from our own team.",
+      settings: { skip_titles: ["1:1", "standup", "interview"], max_calls_per_run: 15 } },
+    "google-drive": { label: "Google Drive folder", connector: "Google Drive", catchUp: true,
+      description: "Documents the team adds to a shared folder.",
+      guidelines: "Treat documents as authoritative unless they are marked as drafts.",
+      settings: { folder_id: "" } },
+    "web-page": { label: "Web page", connector: null, catchUp: true,
+      description: "A page or llms.txt index on the web, such as release notes.",
+      guidelines: "For release notes, one line per release, newest first.",
+      settings: { url: "" } },
+    "zime": { label: "Zime calls", connector: "Zime", catchUp: true, description: "", guidelines: "", settings: {} },
+  };
+  const typeOf = (t) => TYPES[t] || { label: t || "Other", connector: undefined, catchUp: true, description: "", guidelines: "", settings: {} };
+
+  // ---------- helpers ----------
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+    return el;
+  }
+  const fmtDate = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return isNaN(d) ? String(iso) : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  };
+  const fmtTime = (iso) => {
+    const d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  };
+  const nameOf = (id) => (id && state.names[id] && state.names[id].name) || "Someone";
+  const ui = (id) => (state.ui[id] = state.ui[id] || {});
+  const safeUrl = (u) => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
+  const clone = (o) => JSON.parse(JSON.stringify(o || {}));
+  const lines = (s) => String(s || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const now = () => new Date().toISOString();
+  const rules = () => (state.settings && state.settings.rules) || {};
+  const schedule = () => (state.settings && state.settings.schedule) || {};
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  function everyLabel(ev) {
+    if (!ev || !ev.mode) return "Not set";
+    if (ev.mode === "paused") return "Paused: only when someone asks";
+    if (ev.mode === "hours") return Number(ev.hours) === 1 ? "Every hour" : "Every " + ev.hours + " hours";
+    const tz = ev.tz ? " (" + ev.tz + ")" : "";
+    if (ev.mode === "daily") return "Daily at " + ev.at + tz;
+    if (ev.mode === "weekly") return "Every " + DAYS[ev.day] + " at " + ev.at + tz;
+    return "Not set";
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 3500);
+  }
+  function writeError(e) {
+    if (e && e.code === "invalid_argument") return "You don't have permission to change this. Ask the page owner to share it with you as an Editor.";
+    if (e && e.code === "quota_exceeded") return "The page's storage is full. Ask the page owner to clear old history.";
+    return "That didn't save. Check your connection and try again.";
+  }
+  function connectorError(server, e) {
+    const c = e && e.code;
+    if (c === "server_not_connected" || c === "server_not_found") return server + " isn't connected for you. Add it in claude.ai Settings, Connectors, then try again.";
+    if (c === "needs_reauth") return "Reconnect " + server + " in claude.ai Settings, Connectors, then try again.";
+    if (c === "not_in_manifest" || c === "approval_required" || c === "consent_required") return "Allow this page to use " + server + " when Claude asks, then try again.";
+    if (c === "selection_required") return "Choose which " + server + " connector to use when Claude asks, then try again.";
+    if (c === "blocked_by_policy") return "Your organization's policy blocks this " + server + " tool.";
+    if (c === "tool_error") return server + " answered with an error: " + (e.message || "unknown").slice(0, 200);
+    if (c === "not_granted" || c === "capability_disabled" || c === "capability_removed") return "Connector checks only work when this page is open in Claude.";
+    return server + " didn't answer. Try again in a minute.";
+  }
+  async function copy(text, btn) {
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+    catch (e) { const sel = window.getSelection(); const r = document.createRange(); r.selectNodeContents(btn.previousSibling); sel.removeAllRanges(); sel.addRange(r); btn.textContent = "Selected"; }
+    setTimeout(() => (btn.textContent = "Copy"), 1500);
+  }
+  const codeLine = (text) => { const c = h("code", null, text); return h("div", { class: "code" }, c, h("button", { class: "btn small", onclick: (e) => copy(text, e.currentTarget) }, "Copy")); };
+  function focusLater(id) { requestAnimationFrame(() => { const el = document.getElementById(id); if (el) el.focus(); }); }
+
+  // ---------- review ----------
+  function card(p) {
+    const u = ui(p.id);
+    const src = p.source || {};
+    const internal = p.audience === "internal";
+    const meta = h("div", { class: "meta" },
+      h("span", { class: "pill " + (internal ? "internal" : "public") }, internal ? "Internal" : "Customer-facing"),
+      p.confidence === "low" ? h("span", { class: "pill conf" }, "Low confidence") : p.confidence === "medium" ? h("span", { class: "pill conf" }, "Check before use") : null,
+      h("span", null, (src.kind === "suggestion" && p.suggested_by ? "Suggested by " + nameOf(p.suggested_by) : KIND[src.kind] || "From a source") + (src.name ? " (" + src.name + ")" : "") + (src.date ? " · " + fmtDate(src.date) : ""))
+    );
+    const where = h("p", { class: "where" }, (p.file || "") + (p.section ? "  ›  " + p.section : ""));
+    const redline = h("div", { class: "redline" });
+    if (p.change === "split") {
+      redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, "Split plan"), h("p", { class: "text" }, p.final_text || p.proposed_text || "")));
+    } else {
+      if (p.current_text) redline.append(h("div", { class: "del" }, h("span", { class: "lbl" }, p.change === "remove" ? "Removes" : "Now"), h("p", { class: "text" }, p.current_text)));
+      if (u.mode === "edit") {
+        const ta = h("textarea", { id: "edit-" + p.id, "aria-label": "Edit the proposed text", oninput: (e) => (u.draft = e.target.value) });
+        ta.value = u.draft != null ? u.draft : p.final_text || p.proposed_text || "";
+        redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, "Your version"), ta));
+      } else if (p.change !== "remove") {
+        redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, p.final_text ? "Approved text (edited)" : p.change === "add" ? "Adds" : "Proposed"), h("p", { class: "text" }, p.final_text || p.proposed_text || "")));
+      }
+    }
+    const url = safeUrl(src.url);
+    const evidence = p.evidence ? h("blockquote", { class: "evidence" }, "“" + p.evidence + "”",
+      h("cite", null, url ? h("a", { href: url, target: "_blank", rel: "noopener" }, src.title || "Open source") : src.title || "")) : null;
+    return h("article", { class: "card", "data-id": p.id }, meta, h("h3", null, p.title || "Untitled change"), where, redline,
+      p.why ? h("p", { class: "why" }, p.why) : null, evidence, footer(p, u));
+  }
+
+  function footer(p, u) {
+    const box = h("div", { class: "actions" });
+    const busy = !!u.busy;
+    const by = p.reviewer ? nameOf(p.reviewer) : null;
+    if (p.status === "pending") {
+      if (!state.canEdit) {
+        box.append(h("p", { class: "status" }, "Waiting for an editor to review."));
+      } else if (u.mode === "edit") {
+        box.append(
+          h("button", { class: "btn primary", disabled: busy, onclick: () => {
+            const text = (u.draft != null ? u.draft : p.final_text || p.proposed_text || "").trim();
+            if (!text) { u.error = "The text can't be empty. Use Reject to drop this change."; return render(); }
+            save("proposals/" + p.id, p.id, { status: "approved", reviewer: state.me, reviewed_at: now(), final_text: text }, "Approved with your edits");
+          } }, "Approve your version"),
+          h("button", { class: "btn quiet", disabled: busy, onclick: () => { delete state.ui[p.id]; render(); } }, "Cancel"));
+      } else if (u.mode === "reject") {
+        const input = h("input", { type: "text", id: "reason-" + p.id, placeholder: "Why? (optional, helps tune what gets proposed)", "aria-label": "Reason for rejecting", oninput: (e) => (u.reason = e.target.value) });
+        input.value = u.reason || "";
+        box.append(input,
+          h("button", { class: "btn", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, { status: "rejected", reviewer: state.me, reviewed_at: now(), reject_reason: (u.reason || "").trim() }, "Rejected") }, "Reject change"),
+          h("button", { class: "btn quiet", disabled: busy, onclick: () => { delete state.ui[p.id]; render(); } }, "Cancel"));
+      } else {
+        box.append(
+          h("button", { class: "btn primary", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, { status: "approved", reviewer: state.me, reviewed_at: now() }, "Approved") }, "Approve"),
+          p.change !== "remove" && p.change !== "split" ? h("button", { class: "btn", disabled: busy, onclick: () => { u.mode = "edit"; render(); focusLater("edit-" + p.id); } }, "Edit, then approve") : null,
+          h("button", { class: "btn quiet", disabled: busy, onclick: () => { u.mode = "reject"; render(); focusLater("reason-" + p.id); } }, "Reject"));
+      }
+    } else if (p.status === "approved") {
+      box.append(h("p", { class: "status" }, "Approved by " + by + ", " + fmtDate(p.reviewed_at) + ". It is written into the knowledge base at the next hourly run."));
+      if (state.canEdit) box.append(h("button", { class: "btn quiet", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, { status: "pending", reviewer: null, reviewed_at: null, final_text: null }, "Moved back to pending") }, "Move back to pending"));
+    } else if (p.status === "applied") {
+      const c = safeUrl(p.commit_url);
+      box.append(h("p", { class: "status" }, "In the knowledge base since " + fmtDate(p.applied_at) + ". Approved by " + by + ". ", c ? h("a", { href: c, target: "_blank", rel: "noopener" }, "See the change") : null));
+    } else if (p.status === "rejected") {
+      box.append(h("p", { class: "status" }, "Rejected by " + by + ", " + fmtDate(p.reviewed_at) + (p.reject_reason ? ": " + p.reject_reason : ".")));
+    } else if (p.status === "failed") {
+      box.append(h("p", { class: "error" }, "Couldn't be written: " + (p.failure || "unknown reason") + " Approved by " + by + "."));
+    }
+    if (u.error) box.append(h("p", { class: "error" }, u.error));
+    return box;
+  }
+
+  async function save(path, key, fields, done, create) {
+    const u = ui(key);
+    u.busy = true; u.error = ""; render();
+    try {
+      const ref = state.db.doc(path);
+      await (create ? ref.set(fields) : ref.update(fields));
+      delete state.ui[key];
+      if (done) toast(done);
+    } catch (e) { u.busy = false; u.error = writeError(e); }
+    render();
+  }
+
+  function reviewView() {
+    const counts = { pending: 0, approved: 0 };
+    for (const p of state.proposals) if (p.status in counts) counts[p.status]++;
+    const seg = h("div", { class: "seg", role: "group", "aria-label": "Filter changes" },
+      ...[["pending", "Pending", counts.pending], ["approved", "Approved", counts.approved], ["history", "History", null]].map(([k, label, n]) =>
+        h("button", { "aria-pressed": String(state.filter === k), onclick: () => { state.filter = k; render(); } }, label, n != null ? h("span", { class: "count" }, n) : null)));
+    const out = [seg];
+    if (!state.canEdit && state.filter === "pending") out.push(h("p", { class: "note" }, "You can read these changes and suggest new ones. Approving is for the knowledge base's editors."));
+    let items;
+    if (state.filter === "history") {
+      const key = (p) => p.applied_at || p.reviewed_at || p.created_at || "";
+      items = state.proposals.filter((p) => ["applied", "rejected", "failed"].includes(p.status)).sort((a, b) => (key(a) < key(b) ? 1 : -1)).slice(0, 150);
+    } else items = state.proposals.filter((p) => p.status === state.filter);
+    const EMPTY = {
+      pending: ["Nothing to review", "New changes appear here after each check of your sources."],
+      approved: ["Nothing waiting", "Approved changes wait here until the hourly run writes them in."],
+      history: ["No history yet", "Applied, rejected and failed changes are listed here."],
+    };
+    if (!items.length) out.push(h("div", { class: "empty" }, h("strong", null, EMPTY[state.filter][0]), EMPTY[state.filter][1]));
+    for (const p of items) out.push(card(p));
+    return out;
+  }
+
+  // ---------- suggest ----------
+  function suggestView() {
+    const s = ui("_suggest");
+    const blocked = state.canWrite === false;
+    const text = h("textarea", { id: "suggest-text", required: true, disabled: blocked, oninput: (e) => (s.text = e.target.value) });
+    text.value = s.text || "";
+    const source = h("input", { type: "text", id: "suggest-source", disabled: blocked, placeholder: "A link, a document, a call, or who told you", oninput: (e) => (s.source = e.target.value) });
+    source.value = s.source || "";
+    const form = h("form", { class: "card", onsubmit: async (e) => {
+      e.preventDefault();
+      const t = (s.text || "").trim();
+      if (!t) { s.error = "Write what should change first."; return render(); }
+      s.busy = true; s.error = ""; render();
+      try {
+        await state.db.collection("suggestions").add({ text: t, source: (s.source || "").trim(), status: "new", created_by: state.me, created_at: now() });
+        state.ui._suggest = {};
+        toast("Sent. It shows up under Review within the hour.");
+      } catch (err) { s.busy = false; s.error = writeError(err); }
+      render();
+    } },
+      h("label", { class: "field", for: "suggest-text" }, "What should change?", h("small", null, "A fact that is wrong, missing or out of date. One or two sentences.")),
+      text,
+      h("label", { class: "field", for: "suggest-source" }, "Where does this come from?"),
+      source,
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "submit", disabled: blocked || s.busy }, "Send suggestion"),
+        blocked ? h("p", { class: "status" }, "You can view this page but not suggest. Ask its owner for Contributor access.") : null),
+      s.error ? h("p", { class: "error" }, s.error) : null);
+    const list = state.suggestions.slice(0, 50).map((x) => h("article", { class: "card" },
+      h("div", { class: "meta" },
+        h("span", { class: "pill plain" }, x.status === "converted" ? "Turned into a proposal" : x.status === "dismissed" ? "Dismissed" : "Waiting"),
+        h("span", null, nameOf(x.created_by) + " · " + fmtDate(x.created_at))),
+      h("p", { class: "text" }, x.text || ""),
+      x.source ? h("p", { class: "where" }, "Source: " + x.source) : null,
+      x.note ? h("p", { class: "status" }, x.note) : null));
+    return [form, list.length ? h("p", { class: "eyebrow" }, "Recent suggestions") : null, ...list];
+  }
+
+  // ---------- sources ----------
+  function connectorChip(type) {
+    const c = typeOf(type).connector;
+    if (c === null) return h("span", { class: "pill plain" }, "No connector needed");
+    if (c === undefined) return null;
+    if (!state.connectors) return h("span", { class: "pill plain" }, c);
+    const st = state.connectors[c];
+    if (st === "connected") return h("span", { class: "pill good" }, c + " connected");
+    if (st === "needs_reauth") return h("span", { class: "pill bad" }, "Reconnect " + c);
+    if (st === undefined && !state.connectorsDeclared.includes(c)) return h("span", { class: "pill plain" }, c + ": check Settings, Connectors");
+    if (st === "unknown") return h("span", { class: "pill plain" }, c);
+    return h("span", { class: "pill bad" }, c + " not connected");
+  }
+
+  function settingsSummary(s) {
+    const st = s.settings || {};
+    if (s.type === "attio-crm") {
+      const f = st.fields || {};
+      return "Lifecycle Stage “" + (st.lifecycle_value || "Customer") + "” are clients, “" + (st.former_value || "Churned") + "” are former clients."
+        + "\nIndustry field: " + (f.industry || "not set") + " · Products field: " + (f.products || "not set") + " · Go-live field: " + (f.since || "not set");
+    }
+    if (s.type === "attio-calls") return "Skips titles containing: " + ((st.skip_titles || []).join(", ") || "nothing") + "\nUp to " + (st.max_calls_per_run || 15) + " relevant calls per run";
+    if (s.type === "google-drive") return st.folder_id ? "Folder: " + st.folder_id : "No folder chosen yet";
+    if (s.type === "web-page") return st.url || "No address set yet";
+    const keys = Object.keys(st);
+    return keys.length ? keys.map((k) => k + ": " + (typeof st[k] === "object" ? JSON.stringify(st[k]) : st[k])).join("\n") : "No settings";
+  }
+
+  function sourceCard(s) {
+    const u = ui("src-" + s.id);
+    if (u.mode === "edit") return sourceForm(s, u);
+    const t = typeOf(s.type);
+    const stats = (state.meta && state.meta.stats && state.meta.stats[s.id]) || null;
+    const cursor = state.meta && state.meta.cursors && state.meta.cursors[s.id];
+    const bf = s.backfill || {};
+    const facts = h("dl", { class: "facts" },
+      h("dt", null, "What to look for"), h("dd", null, s.guidelines || "No guidelines yet"),
+      h("dt", null, "Never record"), h("dd", null, (s.never_record || []).length ? s.never_record.join("\n") : "Only the global rules"),
+      h("dt", null, "Settings"), h("dd", null, settingsSummary(s)),
+      h("dt", null, "Last read"), h("dd", null, s.type === "attio-crm" ? "Reads the full client list on every run" + (stats ? " · last run " + fmtDate(stats.at) + ": " + (stats.items_read || 0) + " read, " + (stats.proposals || 0) + " proposed" : "")
+        : cursor ? "Up to " + fmtTime(cursor) + (stats ? " · last run: " + (stats.items_read || 0) + " read, " + (stats.proposals || 0) + " proposed" : "") : "Starts at the next run, from that day on"),
+      bf.status && bf.status !== "cancelled" ? [h("dt", null, "Catch-up"), h("dd", null, fmtDate(bf.from) + " to " + fmtDate(bf.to) + ": " + (bf.status === "done" ? "done" : bf.status === "running" ? "in progress, done up to " + fmtDate(bf.done_until) : "starts at the next run"))] : null);
+    const box = h("div", { class: "actions" });
+    const b = ui("bf-" + s.id);
+    const catching = ["requested", "running"].includes(bf.status);
+    if (state.canEdit) {
+      box.append(
+        h("button", { class: "btn", onclick: () => { u.mode = "edit"; u.draft = clone(s); render(); } }, "Edit"),
+        h("button", { class: "btn quiet", disabled: !!u.busy, onclick: () => save("sources/" + s.id, "src-" + s.id, { enabled: !s.enabled }, s.enabled ? "Turned off" : "Turned on") }, s.enabled ? "Turn off" : "Turn on"),
+        t.catchUp && !b.open ? h("button", { class: "btn quiet", onclick: () => { b.open = true; render(); } }, "Catch up on older items") : null,
+        catching ? h("button", { class: "btn quiet", disabled: !!b.busy, onclick: () => save("sources/" + s.id, "bf-" + s.id, { backfill: { status: "cancelled" } }, "Catch-up cancelled") }, "Cancel catch-up") : null);
+    }
+    if (u.error) box.append(h("p", { class: "error" }, u.error));
+    const catchUp = state.canEdit && t.catchUp && b.open ? h("fieldset", null, h("legend", null, "Catch up on older items"),
+      h("p", { class: "hint" }, "Sources read only new items from the day they are added. To read older ones, choose a window. Each daily run works through it a few items at a time, within the per-run limit."),
+      h("div", { class: "grid2" },
+        input("bf-" + s.id + "-from", "From", b.from || "", (v) => (b.from = v), { type: "date" }),
+        input("bf-" + s.id + "-to", "To", b.to || "", (v) => (b.to = v), { type: "date" })),
+      h("div", { class: "actions" },
+        h("button", { class: "btn small primary", disabled: !!b.busy, onclick: () => {
+          if (!b.from || !b.to || b.from > b.to) { b.error = "Choose a From date on or before the To date."; return render(); }
+          save("sources/" + s.id, "bf-" + s.id, { backfill: { from: b.from + "T00:00:00Z", to: b.to + "T23:59:59Z", status: "requested", done_until: null, requested_by: state.me, requested_at: now() } }, "Catch-up requested. It starts at the next run.");
+        } }, "Request catch-up"),
+        h("button", { class: "btn small quiet", onclick: () => { delete state.ui["bf-" + s.id]; render(); } }, "Cancel")),
+      b.error ? h("p", { class: "error" }, b.error) : null) : null;
+    return h("article", { class: "card" + (s.enabled ? "" : " off") },
+      h("div", { class: "meta" }, h("span", { class: "pill " + (s.enabled ? "good" : "plain") }, s.enabled ? "On" : "Off"), h("span", { class: "pill plain" }, t.label), connectorChip(s.type)),
+      h("h3", null, s.name || s.id), s.description ? h("p", { class: "why" }, s.description) : null, facts, catchUp, box);
+  }
+
+  function input(id, label, value, oninput, attrs) {
+    const { hint, ...rest } = attrs || {};
+    const el = h("input", Object.assign({ type: "text", id, oninput: (e) => oninput(e.target.value) }, rest));
+    el.value = value == null ? "" : value;
+    return h("label", { class: "field", for: id }, label, hint ? h("small", null, hint) : null, el);
+  }
+  function area(id, label, value, oninput, hint) {
+    const el = h("textarea", { id, oninput: (e) => oninput(e.target.value) });
+    el.value = value || "";
+    return h("label", { class: "field", for: id }, label, hint ? h("small", null, hint) : null, el);
+  }
+
+  function sourceForm(s, u) {
+    const d = u.draft;
+    d.settings = d.settings || {};
+    const set = (k) => (v) => { d[k] = v; };
+    const st = d.settings;
+    const fields = [];
+    const pid = "src-" + s.id + "-";
+    if (d.type === "attio-crm") {
+      st.fields = st.fields || {};
+      const attrs = u.attrs;
+      const pick = (key, label) => {
+        if (attrs && attrs.length) {
+          const sel = h("select", { id: pid + key, onchange: (e) => (st.fields[key] = e.target.value) },
+            h("option", { value: "" }, "Not used"), ...attrs.map((a) => h("option", { value: a.slug, selected: st.fields[key] === a.slug }, a.title + " (" + a.slug + ")")));
+          return h("label", { class: "field", for: pid + key }, label, sel);
+        }
+        return input(pid + key, label, st.fields[key], (v) => (st.fields[key] = v.trim()), { placeholder: "Attio field slug" });
+      };
+      fields.push(h("fieldset", null, h("legend", null, "Attio"),
+        h("div", { class: "grid2" },
+          input(pid + "life", "Lifecycle Stage for clients", st.lifecycle_value, (v) => (st.lifecycle_value = v.trim())),
+          input(pid + "former", "Lifecycle Stage for former clients", st.former_value, (v) => (st.former_value = v.trim()))),
+        h("div", { class: "grid2" }, pick("industry", "Industry field"), pick("products", "Products field"), pick("since", "Go-live date field")),
+        h("div", { class: "actions" },
+          h("button", { type: "button", class: "btn small", disabled: !!u.checking, onclick: () => loadAttioFields(u) }, attrs ? "Reload Attio fields" : "Load Attio fields"),
+          h("button", { type: "button", class: "btn small", disabled: !!u.checking, onclick: () => checkAttio(u, st.lifecycle_value || "Customer") }, "Check: who counts as a client?")),
+        u.check ? h("p", { class: u.checkOk ? "ok" : "error" }, u.check) : null));
+    } else if (d.type === "attio-calls") {
+      fields.push(h("fieldset", null, h("legend", null, "Attio calls"),
+        area(pid + "skip", "Skip meetings whose title contains", (st.skip_titles || []).join("\n"), (v) => (st.skip_titles = lines(v)), "One phrase per line, for example 1:1 or standup."),
+        input(pid + "max", "Relevant calls to read per run", st.max_calls_per_run, (v) => (st.max_calls_per_run = Number(v) || 15), { type: "number", min: "1", max: "100" })));
+    } else if (d.type === "google-drive") {
+      fields.push(h("fieldset", null, h("legend", null, "Google Drive"),
+        input(pid + "folder", "Folder link", st.folder_id ? "https://drive.google.com/drive/folders/" + st.folder_id : "", (v) => {
+          const m = v.match(/folders\/([A-Za-z0-9_-]+)/); st.folder_id = m ? m[1] : v.trim();
+        }, { placeholder: "https://drive.google.com/drive/folders/...", hint: "Open the folder in Google Drive and copy the link from the address bar." }),
+        h("div", { class: "actions" }, h("button", { type: "button", class: "btn small", disabled: !!u.checking || !st.folder_id, onclick: () => checkDrive(u, st.folder_id) }, "Check: what's in this folder?")),
+        u.check ? h("p", { class: u.checkOk ? "ok" : "error" }, u.check) : null));
+    } else if (d.type === "web-page") {
+      fields.push(h("fieldset", null, h("legend", null, "Web page"),
+        input(pid + "url", "Address", st.url, (v) => (st.url = v.trim()), { placeholder: "https://...", hint: "A page, or an llms.txt index such as a docs site's release notes." })));
+    } else {
+      fields.push(h("fieldset", null, h("legend", null, "Settings"),
+        area(pid + "kv", "Settings", Object.keys(st).map((k) => k + ": " + (typeof st[k] === "object" ? JSON.stringify(st[k]) : st[k])).join("\n"), (v) => {
+          const o = {}; for (const l of lines(v)) { const i = l.indexOf(":"); if (i > 0) o[l.slice(0, i).trim()] = l.slice(i + 1).trim(); } d.settings = o;
+        }, "One per line, as name: value. The adapter file for this source type says which settings it reads.")));
+    }
+
+    const enabled = h("input", { type: "checkbox", id: pid + "on", checked: !!d.enabled, onchange: (e) => (d.enabled = e.target.checked) });
+    return h("form", { class: "card", onsubmit: (e) => {
+      e.preventDefault();
+      if (!(d.name || "").trim()) { u.error = "Give the source a name."; return render(); }
+      save("sources/" + s.id, "src-" + s.id, { name: d.name.trim(), description: (d.description || "").trim(), guidelines: (d.guidelines || "").trim(), never_record: d.never_record || [], settings: d.settings, enabled: !!d.enabled, updated_at: now() }, "Source saved");
+    } },
+      h("div", { class: "meta" }, h("span", { class: "pill plain" }, typeOf(d.type).label), connectorChip(d.type)),
+      input(pid + "name", "Name", d.name, set("name")),
+      area(pid + "desc", "What this source is", d.description, set("description"), "Shown to everyone on this page."),
+      area(pid + "guide", "What to look for", d.guidelines, set("guidelines"), "Claude follows this when it reads the source."),
+      area(pid + "never", "Never record from this source", (d.never_record || []).join("\n"), (v) => (d.never_record = lines(v)), "One rule per line. The global rules on the Rules tab apply too."),
+      ...fields,
+      h("label", { class: "check", for: pid + "on" }, enabled, "Read this source on every run"),
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "submit", disabled: !!u.busy }, "Save"),
+        h("button", { class: "btn quiet", type: "button", onclick: () => { delete state.ui["src-" + s.id]; render(); } }, "Cancel"),
+        u.confirmDelete
+          ? [h("button", { class: "btn", type: "button", onclick: () => remove("sources/" + s.id, "src-" + s.id, "Source deleted") }, "Yes, delete it"), h("button", { class: "btn quiet", type: "button", onclick: () => { u.confirmDelete = false; render(); } }, "Keep it")]
+          : h("button", { class: "btn quiet", type: "button", onclick: () => { u.confirmDelete = true; render(); } }, "Delete source")),
+      u.error ? h("p", { class: "error" }, u.error) : null);
+  }
+
+  async function remove(path, key, done) {
+    try { await state.db.doc(path).delete(); delete state.ui[key]; toast(done); }
+    catch (e) { ui(key).error = writeError(e); }
+    render();
+  }
+
+  // Attio replies in indented text, not JSON: pull the fields we need line by line.
+  const textOf = (r) => (typeof r.payload === "string" ? r.payload : (r.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n"));
+  const unq = (v) => v.trim().replace(/^"(.*)"$/, "$1");
+  async function loadAttioFields(u) {
+    u.checking = true; u.check = ""; render();
+    try {
+      const out = [];
+      for (let offset = 0; offset < 300; offset += 30) {
+        const t = textOf(await state.mcp.callTool("Attio", "list-attribute-definitions", { object: "companies", limit: 30, offset }));
+        let cur = null;
+        for (const line of t.split("\n")) {
+          const m = line.match(/^\s*(?:- )?(title|api_slug):\s*(.*)$/);
+          if (!m) continue;
+          if (m[1] === "title") cur = { title: unq(m[2]) };
+          else if (cur) { cur.slug = unq(m[2]); out.push(cur); cur = null; }
+        }
+        if (!/has_more:\s*true/.test(t)) break;
+      }
+      u.attrs = out.sort((a, b) => a.title.localeCompare(b.title));
+      u.check = out.length + " Attio fields loaded. Pick them from the lists above."; u.checkOk = true;
+    } catch (e) { u.check = connectorError("Attio", e); u.checkOk = false; }
+    u.checking = false; render();
+  }
+  async function checkAttio(u, value) {
+    u.checking = true; u.check = ""; render();
+    try {
+      const t = textOf(await state.mcp.callTool("Attio", "list-records", { object: "companies", filter: { attribute: "lifecycle_stage", op: "eq", value }, limit: 20 }));
+      const names = [...t.matchAll(/^ {6}name: (.*)$/gm)].map((m) => unq(m[1]));
+      const n = (t.match(/- record_id:/g) || []).length;
+      u.check = n ? (n + (/has_more:\s*true/.test(t) ? "+" : "") + " companies have Lifecycle Stage “" + value + "”" + (names.length ? ", for example " + names.slice(0, 6).join(", ") : "") + ".") : "No companies have Lifecycle Stage “" + value + "”. Check the spelling.";
+      u.checkOk = n > 0;
+    } catch (e) { u.check = connectorError("Attio", e); u.checkOk = false; }
+    u.checking = false; render();
+  }
+  async function checkDrive(u, folderId) {
+    u.checking = true; u.check = ""; render();
+    try {
+      const r = await state.mcp.callTool("Google Drive", "search_files", { query: "parentId = '" + folderId.replace(/'/g, "") + "'", pageSize: 20, excludeContentSnippets: true });
+      const files = (r.payload && r.payload.files) || [];
+      u.check = files.length ? files.length + (r.payload.nextPageToken ? "+" : "") + " items found: " + files.slice(0, 6).map((f) => f.title).join(", ") + "." : "The folder is empty, or you can't open it. Check the link and that it's shared with you.";
+      u.checkOk = files.length > 0;
+    } catch (e) { u.check = connectorError("Google Drive", e); u.checkOk = false; }
+    u.checking = false; render();
+  }
+
+  function sourcesView() {
+    const out = [h("p", { class: "note" }, "These are the places Claude reads. Schedule: " + everyLabel(schedule().ingest_every).toLowerCase() + " (change it on the Activity tab). The scheduled task uses the connectors of the person who set it up; the connector status on each card is yours.")];
+    const list = [...state.sources].sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (!list.length) out.push(h("div", { class: "empty" }, h("strong", null, "No sources yet"), state.canEdit ? "Add the first one below." : "An editor adds them."));
+    for (const s of list) out.push(sourceCard(s));
+    if (state.canEdit) {
+      const a = ui("_add");
+      if (!a.open) out.push(h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => { a.open = true; a.type = a.type || "attio-calls"; render(); } }, "Add a source")));
+      else {
+        const sel = h("select", { id: "add-type", onchange: (e) => (a.type = e.target.value) },
+          ...Object.keys(TYPES).map((k) => h("option", { value: k, selected: a.type === k }, TYPES[k].label)), h("option", { value: "other", selected: a.type === "other" }, "Other (needs an adapter file in the repo)"));
+        out.push(h("form", { class: "card", onsubmit: async (e) => {
+          e.preventDefault();
+          const name = (a.name || "").trim();
+          if (!name) { a.error = "Give the source a name."; return render(); }
+          const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + "-" + Math.random().toString(36).slice(2, 6);
+          const t = typeOf(a.type);
+          const order = Math.max(0, ...state.sources.map((x) => x.order || 0)) + 1;
+          state.ui["src-" + id] = { mode: "edit", draft: { name, type: a.type, enabled: false, description: t.description, guidelines: t.guidelines, never_record: [], settings: clone(t.settings) } };
+          await save("sources/" + id, "_add", { name, type: a.type, enabled: false, description: t.description, guidelines: t.guidelines, never_record: [], settings: clone(t.settings), order, created_at: now() }, "Source added. Fill in its settings, then turn it on.", true);
+        } },
+          h("label", { class: "field", for: "add-type" }, "Type", sel),
+          input("add-name", "Name", a.name, (v) => (a.name = v), { placeholder: "For example: Product docs" }),
+          h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, "Add source"), h("button", { class: "btn quiet", type: "button", onclick: () => { state.ui._add = {}; render(); } }, "Cancel")),
+          a.error ? h("p", { class: "error" }, a.error) : null));
+      }
+    }
+    return out;
+  }
+
+  // ---------- rules ----------
+  function rulesView() {
+    const r = rules();
+    const u = ui("_rules");
+    // Edit a fresh copy of the saved rules until the first keystroke, so late-arriving settings still show.
+    const d = u.draft || clone(r);
+    const edit = (k, f) => (v) => { (u.draft = d)[k] = f ? f(v) : v; };
+    if (!state.canEdit) {
+      return [h("article", { class: "card" }, h("h3", null, "Rules for every source"),
+        h("dl", { class: "facts" },
+          h("dt", null, "Never record"), h("dd", null, (r.never_record || []).join("\n") || "None"),
+          h("dt", null, "Banned text"), h("dd", null, (r.banned_text || []).join("  ") || "None"),
+          h("dt", null, "Changes per run"), h("dd", null, String(r.max_proposals_per_run || 25)),
+          h("dt", null, "File size limit"), h("dd", null, (r.file_budget_kb || 20) + " KB")),
+        h("p", { class: "status" }, "Editors can change these."))];
+    }
+    return [h("form", { class: "card", onsubmit: (e) => {
+      e.preventDefault();
+      const next = { never_record: d.never_record || [], banned_text: d.banned_text || [], max_proposals_per_run: Math.min(100, Math.max(1, Number(d.max_proposals_per_run) || 25)), file_budget_kb: Math.min(200, Math.max(5, Number(d.file_budget_kb) || 20)) };
+      delete u.draft;
+      save("config/settings", "_rules", { rules: next, updated_at: now() }, "Rules saved", !state.settings);
+    } },
+      h("h3", null, "Rules for every source"),
+      h("p", { class: "status" }, "Claude follows these on every run, on top of each source's own rules."),
+      area("rules-never", "Never record", (d.never_record || []).join("\n"), edit("never_record", lines), "One rule per line. Anything matching is dropped before it reaches this page."),
+      area("rules-banned", "Text that must never appear in the knowledge base", (d.banned_text || []).join("\n"), edit("banned_text", lines), "One per line, for example a dash character your style guide bans. Changes containing it are refused."),
+      h("div", { class: "grid2" },
+        input("rules-max", "Most changes proposed per run", d.max_proposals_per_run || 25, edit("max_proposals_per_run"), { type: "number", min: "1", max: "100" }),
+        input("rules-budget", "File size limit (KB)", d.file_budget_kb || 20, edit("file_budget_kb"), { type: "number", min: "5", max: "200", hint: "A file over this gets a split proposal, so each task loads less." })),
+      h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit", disabled: !!u.busy }, "Save rules"),
+        h("button", { class: "btn quiet", type: "button", onclick: () => { delete u.draft; render(); } }, "Undo changes")),
+      u.error ? h("p", { class: "error" }, u.error) : null)];
+  }
+
+  // ---------- activity ----------
+  function ingestCard(sc) {
+    const u = ui("_sched");
+    const ev = sc.ingest_every || {};
+    const lastRun = state.meta && state.meta.last_run;
+    const pendingNow = sc.run_now_requested_at && (!lastRun || sc.run_now_requested_at > lastRun);
+    const taskLink = safeUrl(sc.ingest_url) ? h("p", { class: "status" }, h("a", { href: sc.ingest_url, target: "_blank", rel: "noopener" }, "Open the scheduled task"), " for its run history or to pause it completely.") : h("p", { class: "status" }, "The scheduled task isn't set up yet. Ask Claude in a session on the knowledge repository to set it up.");
+    const box = [h("h3", null, "Checks the sources"),
+      h("p", null, everyLabel(ev)),
+      h("p", { class: "status" }, lastRun ? "Last checked " + fmtTime(lastRun) + "." : "Not checked yet."),
+      pendingNow ? h("p", { class: "ok" }, "A check was requested " + fmtTime(sc.run_now_requested_at) + ". It runs within the hour.") : null];
+    if (state.canEdit && u.open) {
+      const d = u.draft || (u.draft = { mode: ev.mode || "daily", hours: ev.hours || 6, at: ev.at || "03:00", day: ev.day == null ? 1 : ev.day, tz: ev.tz || Intl.DateTimeFormat().resolvedOptions().timeZone });
+      const mode = h("select", { id: "sched-mode", onchange: (e) => { d.mode = e.target.value; render(); } },
+        ...[["hours", "Every few hours"], ["daily", "Once a day"], ["weekly", "Once a week"], ["paused", "Only when someone asks"]].map(([v, l]) => h("option", { value: v, selected: d.mode === v }, l)));
+      const parts = [h("label", { class: "field", for: "sched-mode" }, "How often", mode)];
+      if (d.mode === "hours") parts.push(h("label", { class: "field", for: "sched-hours" }, "Every",
+        h("select", { id: "sched-hours", onchange: (e) => (d.hours = Number(e.target.value)) }, ...[1, 2, 3, 6, 12].map((n) => h("option", { value: n, selected: Number(d.hours) === n }, n === 1 ? "hour" : n + " hours")))));
+      if (d.mode === "weekly") parts.push(h("label", { class: "field", for: "sched-day" }, "Day",
+        h("select", { id: "sched-day", onchange: (e) => (d.day = Number(e.target.value)) }, ...DAYS.map((n, i) => h("option", { value: i, selected: Number(d.day) === i }, n)))));
+      if (d.mode === "daily" || d.mode === "weekly") parts.push(input("sched-at", "Time (" + d.tz + ")", d.at, (v) => (d.at = v), { type: "time" }));
+      box.push(h("form", { class: "grid2", onsubmit: (e) => {
+        e.preventDefault();
+        const next = { mode: d.mode, tz: d.tz };
+        if (d.mode === "hours") next.hours = Number(d.hours) || 6;
+        if (d.mode === "daily" || d.mode === "weekly") { if (!/^\d{2}:\d{2}$/.test(d.at || "")) { u.error = "Choose a time."; return render(); } next.at = d.at; }
+        if (d.mode === "weekly") next.day = Number(d.day) || 0;
+        save("config/settings", "_sched", { schedule: { ingest_every: next } }, "Schedule saved. It takes effect within the hour.");
+      } }, ...parts, h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit", disabled: !!u.busy }, "Save schedule"), h("button", { class: "btn quiet", type: "button", onclick: () => { delete state.ui._sched; render(); } }, "Cancel"))));
+    }
+    if (state.canEdit) box.push(h("div", { class: "actions" },
+      u.open ? null : h("button", { class: "btn", onclick: () => { u.open = true; render(); } }, "Change how often"),
+      h("button", { class: "btn quiet", disabled: !!u.busy || pendingNow, onclick: () => save("config/settings", "_sched", { schedule: { run_now_requested_at: now(), run_now_requested_by: state.me } }, "Requested. Sources are checked within the hour.") }, "Check sources now")));
+    if (u.error) box.push(h("p", { class: "error" }, u.error));
+    box.push(h("p", { class: "hint" }, "The task wakes up every hour and only reads the sources when this schedule says it's due, so a change here takes effect within the hour."), taskLink);
+    return h("div", { class: "card" }, ...box);
+  }
+
+  function activityView() {
+    const sc = schedule();
+    const apply = h("div", { class: "card" }, h("h3", null, "Writes approved changes"), h("p", null, sc.apply || "Every hour"),
+      h("p", { class: "status" }, "Approved changes reach the knowledge base at the next run."),
+      safeUrl(sc.apply_url) ? h("p", { class: "status" }, h("a", { href: sc.apply_url, target: "_blank", rel: "noopener" }, "Open the scheduled task"), " for its run history or to pause it.") : null);
+    const out = [h("div", { class: "grid2" }, ingestCard(sc), apply)];
+    const runs = h("article", { class: "card" }, h("h3", null, "Recent runs"));
+    if (!state.runs.length) runs.append(h("p", { class: "status" }, "No runs yet. Each run is listed here with what it did."));
+    for (const r of state.runs) {
+      const counts = r.counts && typeof r.counts === "object" ? Object.entries(r.counts).map(([k, v]) => k + ": " + (typeof v === "object" ? Object.entries(v).map(([a, b]) => a.replace(/_/g, " ") + " " + b).join(", ") : v)).join(" · ") : "";
+      runs.append(h("div", { class: "run" },
+        h("time", { datetime: r.started_at || "" }, fmtTime(r.started_at)),
+        h("div", null,
+          h("div", { class: "meta" }, h("span", { class: "pill " + (r.status === "failed" ? "bad" : "good") }, r.status === "failed" ? "Failed" : "OK"), h("span", null, r.task === "apply" ? "Wrote changes" : "Checked sources")),
+          h("p", null, r.summary || ""), counts ? h("p", { class: "status" }, counts) : null)));
+    }
+    out.push(runs);
+    return out;
+  }
+
+  // ---------- install ----------
+  function installView() {
+    const repo = state.settings && safeUrl(state.settings.repo_url);
+    const slugPath = repo ? repo.replace(/^https:\/\/github\.com\//, "").replace(/\/$/, "") : null;
+    if (!repo) return [h("div", { class: "empty" }, h("strong", null, "Repository link not set yet"), "It appears here once setup has finished.")];
+    return [
+      h("article", { class: "card" }, h("p", { class: "eyebrow" }, "Recommended"), h("h3", null, "Everyone in your organization"),
+        h("p", { class: "status" }, "An Owner of your Claude Team or Enterprise organization does this once. Every change approved here then reaches everyone automatically, in chat, Cowork and Claude Code."),
+        h("ol", { class: "steps" },
+          h("li", null, "Install the Claude GitHub App on the repository ", h("a", { href: repo, target: "_blank", rel: "noopener" }, slugPath), "."),
+          h("li", null, "In claude.ai, open Organization settings, then Plugins & skills, and add the repository from GitHub."),
+          h("li", null, "Turn on Sync automatically."))),
+      h("article", { class: "card" }, h("h3", null, "Just for you, in Claude"),
+        h("ol", { class: "steps" }, h("li", null, "In claude.ai, open Customize, then Plugins, then Add."), h("li", null, "Choose Add marketplace and paste this address:")),
+        codeLine(repo)),
+      h("article", { class: "card" }, h("h3", null, "In Claude Code"),
+        codeLine("/plugin marketplace add " + slugPath), codeLine("/plugin install " + SLUG + "@" + SLUG),
+        h("p", { class: "status" }, "Then turn on auto-update for the " + SLUG + " marketplace in /plugin, under Marketplaces.")),
+      h("article", { class: "card" }, h("h3", null, "Who can do what on this page"),
+        h("p", { class: "status" }, "Share this page from its Share menu."),
+        h("dl", { class: "facts" },
+          h("dt", null, "Editor"), h("dd", null, "Approves changes, manages sources and rules"),
+          h("dt", null, "Contributor"), h("dd", null, "Suggests changes"),
+          h("dt", null, "Viewer"), h("dd", null, "Reads everything"))),
+    ];
+  }
+
+  // ---------- render ----------
+  let seq = 0;
+  async function render() {
+    const mine = ++seq;
+    const ids = new Set();
+    for (const p of state.proposals) { if (p.reviewer) ids.add(p.reviewer); if (p.suggested_by) ids.add(p.suggested_by); }
+    for (const s of state.suggestions) if (s.created_by) ids.add(s.created_by);
+    if (state.user && ids.size) state.names = await state.user.profiles([...ids]);
+    if (mine !== seq) return;
+    document.getElementById("n-pending").textContent = state.proposals.filter((p) => p.status === "pending").length;
+    for (const v of VIEWS) document.getElementById("tab-" + v).setAttribute("aria-selected", String(v === state.view));
+    const focusId = document.activeElement && document.activeElement.id;
+    let out;
+    if (state.unavailable) out = [h("div", { class: "empty" }, h("strong", null, "Open this page in Claude"), "The control panel loads only inside Claude, signed in to an account it is shared with.")];
+    else if (!state.loaded) out = [h("div", { class: "empty" }, h("strong", null, "Loading"), "The control panel appears as soon as the page connects.")];
+    else out = { review: reviewView, suggest: suggestView, sources: sourcesView, rules: rulesView, activity: activityView, install: installView }[state.view]();
+    document.getElementById("main").replaceChildren(...out.flat().filter(Boolean));
+    if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+  }
+
+  for (const v of VIEWS) document.getElementById("tab-" + v).addEventListener("click", () => { state.view = v; render(); });
+  const fromHash = location.hash.slice(1);
+  if (VIEWS.includes(fromHash)) state.view = fromHash;
+  else if (["pending", "approved", "history"].includes(fromHash)) state.filter = fromHash;
+  render();
+
+  async function boot() {
+    const use = (n) => (window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null));
+    const [db, user, mcp] = await Promise.all([use("db"), use("user"), use("mcp")]);
+    if (!db) { state.unavailable = true; return render(); }
+    state.db = db; state.user = user; state.mcp = mcp;
+    if (user) {
+      const me = await user.me();
+      state.me = me.id; state.canEdit = me.canEdit;
+      state.canWrite = await user.can("data.write");
+    }
+    state.connectorsDeclared = [];
+    if (mcp) {
+      mcp.listTools().then((r) => {
+        state.connectors = {};
+        for (const s of r.servers || []) if (s.kind !== "artifact") { state.connectors[s.server] = s.tools && s.tools.length ? s.authStatus : "missing"; state.connectorsDeclared.push(s.server); }
+        state.connectorsDeclared.push("Attio", "Google Drive");
+        render();
+      }).catch(() => {});
+    }
+    const onErr = () => { state.unavailable = true; render(); };
+    const list = (snap) => snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+    db.collection("proposals").orderBy("created_at", "desc").limit(1000).onSnapshot((s) => { state.proposals = list(s); state.loaded = true; render(); }, onErr);
+    db.collection("suggestions").orderBy("created_at", "desc").limit(200).onSnapshot((s) => { state.suggestions = list(s); render(); }, onErr);
+    db.collection("sources").limit(200).onSnapshot((s) => { state.sources = list(s); render(); }, onErr);
+    db.collection("runs").orderBy("started_at", "desc").limit(30).onSnapshot((s) => { state.runs = list(s); render(); }, onErr);
+    db.doc("config/settings").onSnapshot((d) => { state.settings = d.exists ? d.data() : null; render(); }, onErr);
+    db.doc("meta/ingest").onSnapshot((d) => { state.meta = d.exists ? d.data() : null; render(); }, onErr);
+  }
+  boot();
+})();
+</script>
