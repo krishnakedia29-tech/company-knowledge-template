@@ -11,9 +11,9 @@
 
 Client lists are small, so read them whole every run. This adapter ignores cursors and catch-ups.
 
-1. `list-records` on `companies` with `filter: {"attribute": "lifecycle_stage", "op": "eq", "value": <lifecycle_value>}`, `limit: 20`, raising `offset` while the response says `has_more: true`. Then do the same for `former_value`.
-2. The response is indented text, not JSON. Each record starts with `- record_id:` and holds `name:` and its attributes. Records can be very large (team lists, enrichment data). When a response spills to a file, grep it for `record_id:`, `name:` and the configured field slugs instead of reading it whole.
-3. A configured field may be a reference, shown as `<slug>[n]{object_slug,object_id,record_id}:` followed by `object,object_id,record_id` lines. Collect the referenced record IDs per object and resolve their names once per run with `get-records-by-ids`, grepping `name:` the same way.
+1. `list-records` on `companies` with `filter: {"attribute": "lifecycle_stage", "op": "eq", "value": <lifecycle_value>}`, `sorts: [{"attribute": "name", "direction": "asc"}]`, `limit: 50`, raising `offset` while the response says `has_more: true`. Then do the same for `former_value`. Work in that order: clients A to Z, then former clients A to Z.
+2. The response is indented text, not JSON. Each record starts with `  - record_id:`; its attributes sit under `attributes:` at exactly 6 spaces of indent (`      name: ESAF Bank`), and nested blocks sit deeper, so match `name:` and the configured slugs at 6 spaces only. Multi-value fields look like `      industry_fyno[1]: Small Finance Bank` (values comma-joined). Records are very large (team lists, enrichment data), so pages spill to a file: parse the file by indentation instead of reading it whole.
+3. A configured field may be a reference, shown as `<slug>[n]{object_slug,object_id,record_id}:` followed by `object,object_id,record_id` lines at 8 spaces. Collect the referenced record IDs per object and resolve their names once per run with `get-records-by-ids`, grepping `name:` the same way.
 
 ## Extract
 
@@ -23,11 +23,12 @@ One row per company: Client (`name`), Industry, What they use, Status (`Client` 
 
 Compare with the `## Clients` table:
 - A client not in the table: `add` a row.
+- A former client not in the table: `add` a row with status `Former client`.
 - A changed value: `edit` that row.
 - A row whose company is now `former_value`: `edit` its status to `Former client (Month YYYY)`.
 - A row whose company is in neither list: `edit` its status to `Not marked as a client in Attio as of Month YYYY, check`. Never `remove` a client row.
 
-Source fields: `kind: "crm"`, `title`: the company name, `url: ""` (the tools return no record link), `date`: today. `evidence`: `Field: value; Field: value` for the fields used. Confidence `high`.
+Source fields: `kind: "crm"`, `title`: the company name, `url: ""` (the tools return no record link), `date`: today. `evidence`: `slug: value; slug: value` for the fields used, with attribute slugs as keys. Confidence `high`.
 
 ## Never record
 

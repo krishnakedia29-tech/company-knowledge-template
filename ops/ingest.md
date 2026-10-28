@@ -17,20 +17,20 @@ You run on a schedule with nobody watching. Read what is new in each enabled sou
 
 0. **Is a check due?** You wake up every hour, but people choose on the control panel how often the sources are actually read. Get `config/settings` and `meta/ingest` (it may not exist yet). Write `{"schedule": <settings.schedule>, "last_run": <meta.last_run or null>}` to a temporary JSON file and run `python3 ops/due.py < that-file`. If it prints `not due`, stop at once: reply with its line, and write nothing (no proposals, no `runs` document). If it prints `due`, carry on, and mention its reason in the run summary when it says someone asked.
 1. Note the start time. Read `kb.yaml`, `INDEX.md`, and every document in `sources` (list).
-2. Read the open proposals once: query `proposals` where `status` is `pending` or `approved`. You use them to avoid duplicates.
+2. Read the proposals once: query `proposals` where `status` is `pending`, `approved` or `rejected`. Never propose what is already pending or approved, and never re-propose something a person rejected unless the source has changed since (different evidence).
 3. **Suggestions.** Follow "Converting suggestions" below.
 4. **Sources.** For each source with `enabled: true`, in `order`:
    1. Read `ops/sources/<type>.md`. If there is no adapter for the type, skip the source and note it in the run summary.
-   2. **Cursor.** If the source has no cursor in `meta/ingest`, set its cursor to this run's start time and fetch nothing new this run. Sources start from the day they are added; older material only comes in through a catch-up.
+   2. **Cursor.** Unless the adapter reads everything every run (it says so), a source with no cursor in `meta/ingest` gets this run's start time as its cursor and fetches nothing new this run. Sources start from the day they are added; older material only comes in through a catch-up.
    3. **Catch-up first.** If `backfill.status` is `requested` or `running`, fetch the items dated between `backfill.done_until` (or `backfill.from`) and `backfill.to`, oldest first.
    4. **Then new items** dated after the cursor, oldest first, as the adapter describes. Some adapters read everything each run instead; they say so and ignore cursors.
    5. For each item, extract candidate facts and run each through "Deciding what to propose". Apply the source's own `guidelines` (what to look for) and its `never_record` on top of the global rules.
-   6. Stop taking items once the run holds `max_proposals_per_run` proposals. The cursor then stops at the last item you finished, so the rest waits for the next run.
+   6. **Share the cap.** Each enabled source may first use an equal share of `max_proposals_per_run` (rounded down, at least 3). Once every source has had its turn, sources with more to propose use the slots left, in order. When a source reaches its limit, stop taking its items: its cursor stops at the last item finished, and for adapters without cursors the rest come next run (anything already pending is skipped then).
 5. Write the proposals with ArtifactData `batch` (up to 50 writes per call; new documents need no `if_version`).
 6. Only after the writes succeed, record progress, pinning `if_version` to the versions you read:
-   - `meta/ingest`: each source's cursor becomes the date of the last item you finished, and `last_ids` holds the IDs of items carrying exactly that date, because most sources fetch "on or after" a date. Set `stats[<id>] = { items_read, proposals, skipped, at }` and `last_run`.
+   - `meta/ingest`: each source's cursor becomes the date of the last item you finished, and `last_ids` holds the IDs of items carrying exactly that date, because most sources fetch "on or after" a date. Set `stats[<id>] = { items_read, proposals, skipped, held_back, at }` (`skipped` = not relevant or excluded, `held_back` = left for later by the cap) and `last_run` = this run's **start** time, so a check someone requests during the run is not lost.
    - Each source with a catch-up: `backfill.done_until` = the last date finished. When it reaches `backfill.to`, set `status: "done"`; otherwise set `status: "running"`.
-7. Write a `runs/<YYYYMMDD-HHMM>-ingest` document: `{ task: "ingest", started_at, finished_at, status: "ok", summary, counts: {<source id>: {items_read, proposals, skipped}} }`. `summary` is one plain sentence. If anything stopped the run, write the document with `status: "failed"` and the reason in `summary`, then stop. If `runs` holds more than 100 documents, delete the oldest.
+7. Write a `runs/<YYYYMMDD-HHMM in UTC>-ingest` document: `{ task: "ingest", started_at, finished_at, status: "ok", summary, counts: {<source id>: {items_read, proposals, skipped}} }`. `summary` is one plain sentence. If anything stopped the run, write the document with `status: "failed"` and the reason in `summary`, then stop. If `runs` holds more than 100 documents, delete the oldest.
 8. Reply with the same summary, plus skip reasons as counts.
 
 ## Deciding what to propose
