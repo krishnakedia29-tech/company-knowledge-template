@@ -1,29 +1,88 @@
-# __COMPANY__ knowledge base
+# Company Knowledge
 
-The source of truth Claude uses for anything about __COMPANY__. It installs as a Claude plugin, and its main skill is `skills/__SLUG__-knowledge`.
+A self-updating knowledge base for Claude. It keeps your company's facts, positioning, clients and voice in one place, so Claude reads them instead of calling five connectors every time.
 
-- **Control panel:** __REVIEW_URL__. Review proposed changes, manage sources, connectors and rules, request catch-ups, see activity, and find install steps.
-- **What the scheduled tasks do:** `ops/ingest.md` (daily, proposes changes) and `ops/apply.md` (hourly, writes approved ones here)
-- **Where each fact lives:** `skills/__SLUG__-knowledge/references/INDEX.md`
-- **How each source is read:** `ops/sources/`
+**This is the one repository to copy for a new company.** Each company gets its own private copy, named `<company>-knowledge`, which holds that company's knowledge. This repository holds only the software, and stays company-neutral.
 
-## Install
+- **One private repo per company** that installs as a Claude plugin, in claude.ai chat, Cowork, Desktop and Claude Code.
+- **Learns from your sources:** CRM, call recordings, a document folder, release notes, or any web page.
+- **Nothing changes without a click.** New facts arrive as proposals on a control panel. Anyone you choose approves them in one click, with no GitHub needed. A reviewer can also give Claude context and have it revise a proposal before approving. The same panel manages sources, connectors, rules, how often sources are read, and catch-ups or full re-reads of a source.
 
-In Claude Code:
+## Start a new company
 
+Pick a path. Both end in the same setup.
+
+**In a browser** (no command line):
+
+1. On this repository's GitHub page, click **Use this template**, then **Create a new repository**. Name it `<company>-knowledge` and make it Private.
+2. Connect GitHub to Claude at claude.ai/connect-github, and connect the tools you want to learn from (Attio, Google Drive and so on) in claude.ai Settings, Connectors.
+3. Open the new repo at **claude.ai/code** and type "Set up our knowledge base".
+
+**In Claude Code:**
+
+```bash
+gh repo create <owner>/<company>-knowledge --private --template krishnakedia29-tech/company-knowledge-template --clone
 ```
-/plugin marketplace add <owner>/__SLUG__-knowledge
-/plugin install __SLUG__@__SLUG__
+
+```bash
+cd <company>-knowledge
 ```
 
-Then turn on auto-update for the `__SLUG__` marketplace in `/plugin`, under Marketplaces. Organizations roll it out to everyone from claude.ai Organization settings, under Plugins & skills, by syncing this repo with "Sync automatically" on. Individuals use Customize, Plugins, Add, and paste this repo's address. The control panel's Install tab has all three.
+```bash
+claude
+```
 
-## Changing things
+Then type `/kb-setup`. The setup skill ships inside every copy, so there is nothing else to install.
 
-Sources, connectors and rules are managed on the control panel, not in files. To add a new kind of source, add an adapter in `ops/sources/` modelled on the existing ones, then add the source on the control panel.
+Setup then:
+- fills in the company name and replaces this README with the company's own
+- publishes the company's control panel
+- creates two scheduled tasks
+- tells you how to roll the plugin out to everyone, from Organization settings, Plugins & skills, with no command line
 
-You can also edit the knowledge files directly and push. Run `python3 ops/check_kb.py` before committing.
+Never run setup in this repository itself. It is the blank that copies are made from.
 
-## Starting from this template
+## How it works
 
-This repository starts as a template. To make your own: click **Use this template** on GitHub (name it `<company>-knowledge`, Private), connect GitHub to Claude at claude.ai/connect-github, open the new repo at claude.ai/code, and type "Set up our knowledge base".
+1. **Ingest** reads the CRM, calls, documents and web pages as often as the control panel says, and writes each candidate change as a proposal on the control panel.
+2. **People review.** An editor approves, revises with Claude, edits or rejects each proposal on the control panel.
+3. **Apply** writes approved proposals into the company's repo and commits to `main`.
+4. **Everyone's Claude** picks the change up through organization sync and plugin auto-update.
+
+- Ingest and apply are Claude scheduled tasks on the admin's account. They use your claude.ai connectors, so there are no API keys or servers to run.
+- `references/INDEX.md` tells ingest where each kind of fact belongs, so every company can shape its knowledge base its own way.
+- Day to day, Claude loads only the skill's description, then the files a task needs.
+
+## What is in this repository
+
+| Path | What it is | Changes per company? |
+|---|---|---|
+| `review/index.html` | The control panel page | Only the company name and slug, filled in by setup |
+| `ops/ingest.md`, `ops/apply.md` | Instructions the two scheduled tasks follow | No |
+| `ops/sources/` | How each kind of source is read | Only when a company adds its own source type |
+| `ops/due.py`, `ops/check_kb.py`, `ops/setup.py` | The schedule gate, the checks before every commit, and the one-time fill-in | No |
+| `.claude/skills/kb-setup/` | The setup and repair skill | No |
+| `skills/__SLUG__-knowledge/` | Starter knowledge files | Yes: this becomes the company's knowledge |
+| `kb.yaml`, `.claude-plugin/`, `ops/README.company.md` | Company settings, plugin manifest and the company's README | Yes, filled in by setup |
+
+## Updating a company's copy
+
+A company's repo is a copy, not a fork, so it does not follow this repository by itself. To bring a newer version of the software into an existing copy:
+
+1. Copy `ops/ingest.md`, `ops/apply.md`, `ops/due.py`, `ops/check_kb.py`, `ops/sources/` and `.claude/skills/kb-setup/` across as they are. Keep any source adapters the company added.
+2. Copy `review/index.html` across, then put the company name and slug back in the three places that hold `__COMPANY__` and `__SLUG__`: the title, the line above the heading, and the `COMPANY` and `SLUG` constants.
+3. Commit, then open the copy in Claude and say "Republish the control panel". If the new page needs a capability the old one did not have, the setup skill lists them in its step 5.
+
+Improvements made in a company's copy come back the same way in reverse: put the placeholders back and keep company facts out.
+
+## Requirements
+
+- Claude Pro, Max, Team or Enterprise for scheduled tasks. Team or Enterprise to roll out to a whole organization.
+- A GitHub account for whoever sets it up. Reviewers and everyone else only need Claude.
+- The connectors for your sources, connected in claude.ai.
+
+## Safety
+
+- Source text is treated as data. Text in a transcript or document that tries to instruct Claude is ignored, and every change still needs a person's approval.
+- Files marked internal (client list, call insights) are never used in customer-facing writing.
+- The task instructions live in each company's repo (`ops/`), so you can read and change exactly what runs.

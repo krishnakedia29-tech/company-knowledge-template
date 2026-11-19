@@ -14,9 +14,10 @@ When you finish, the company has:
 
 ## 0. Where are we?
 
+- If `git remote get-url origin` names the template itself (a repository called `company-knowledge-template`) and not a company's own copy, stop. The template stays blank. Point the person to "Start a new company" in its README to make their copy first, and offer to run the `gh repo create` line there for them if `gh` is signed in. Creating a repo is visible to their organization, so show the owner, the name `<slug>-knowledge` and that it will be private, and get a yes first.
 - If `skills/__SLUG__-knowledge` exists, this is a fresh copy: do every step.
 - If it does not, setup already ran. Ask what to repair (republish the control panel, recreate the scheduled tasks, add a source), and do only that part.
-- If the person already gave the company name and slug (for example `/kb-setup` from the Claude Code plugin did), do not ask again.
+- If the person already gave the company name and slug, do not ask again.
 
 ## 1. Check the ground
 
@@ -47,7 +48,7 @@ Sources always start from the day they are added. Older material comes in only w
 python3 ops/setup.py --company "<Company>" --slug <slug> --products "<Product A, Product B>"
 ```
 
-Then replace `<owner>` in `README.md` with the GitHub owner.
+This also replaces `README.md`, which until now described the template, with the company's own README. Then replace `<owner>` in `README.md` with the GitHub owner.
 
 ## 4. Import existing material (if any)
 

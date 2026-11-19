@@ -7,6 +7,8 @@ Turn this template copy into one company's knowledge base, in place.
 
 Names the knowledge skill <slug>-knowledge and fills __COMPANY__, __SLUG__ and
 __PRODUCTS__. __REVIEW_URL__ stays until the control panel is published.
+README.md, which describes the template itself, is replaced by the company's
+own README (ops/README.company.md).
 Standard library only.
 """
 
@@ -40,6 +42,9 @@ def setup(root: Path, company: str, slug: str, products: str):
         for k, v in values.items():
             text = text.replace(k, v)
         f.write_text(text, encoding="utf-8")
+    company_readme = root / "ops" / "README.company.md"
+    if company_readme.exists():
+        company_readme.replace(root / "README.md")
 
 
 def selftest():
@@ -54,6 +59,8 @@ def selftest():
         ]
         assert not leftovers, f"unfilled placeholders: {leftovers}"
         assert (dest / "skills/acme-knowledge/SKILL.md").read_text().startswith("---\nname: acme-knowledge\n")
+        assert (dest / "README.md").read_text().startswith("# Acme knowledge base\n"), "the company README should replace the template's"
+        assert not (dest / "ops/README.company.md").exists()
         assert "__SLUG__" in (dest / ".claude/skills/kb-setup/SKILL.md").read_text(), "setup skill must stay untouched"
         check = lambda: subprocess.run([sys.executable, str(dest / "ops/check_kb.py"), str(dest)], capture_output=True, text=True)
         r = check()
@@ -65,7 +72,7 @@ def selftest():
         (dest / "skills/acme-knowledge/references/stray.md").unlink()
         rules = Path(tmp) / "rules.json"
         rules.write_text('{"banned_text": ["\\u2014"], "file_budget_kb": 20}')
-        (dest / "skills/acme-knowledge/references/releases.md").write_text("# x\n\nA — B\n", encoding="utf-8")
+        (dest / "skills/acme-knowledge/references/releases.md").write_text("# x\n\nA \u2014 B\n", encoding="utf-8")
         r = subprocess.run([sys.executable, str(dest / "ops/check_kb.py"), str(dest), "--rules", str(rules)], capture_output=True, text=True)
         assert r.returncode == 1 and "banned text" in r.stdout, r.stdout
         try:
