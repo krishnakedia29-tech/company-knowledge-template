@@ -66,10 +66,15 @@
   .note { margin: 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
   .empty { padding: 40px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
   .empty strong { display: block; color: var(--fg); font: 600 16px/1.3 var(--font-body); margin-bottom: 4px; }
+  .empty .btn { margin-top: 12px; }
 
   .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; justify-self: start; }
   .seg button { appearance: none; border: 0; background: none; color: var(--muted); font: 500 14px/1 var(--font-body); padding: 8px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
   .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+  .seg button[aria-pressed="true"] .count { background: transparent; border-color: currentColor; color: inherit; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; justify-content: space-between; }
+  .picker { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 500; color: var(--muted); max-width: 100%; }
+  .picker select { width: auto; min-width: 13rem; max-width: 100%; padding: 8px 12px; border-radius: 999px; background: var(--surface); font-size: 14px; }
 
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 16px; display: grid; gap: 12px; min-width: 0; }
   .card.off { opacity: .75; }
@@ -87,9 +92,23 @@
   .redline > div { border-radius: 8px; padding: 10px 12px; min-width: 0; }
   .redline .del { background: var(--del-bg); color: var(--del-fg); }
   .redline .ins { background: var(--ins-bg); color: var(--ins-fg); }
+  .redline .was { background: var(--bg); border: 1px dashed var(--line); color: var(--muted); }
+  .redline .was .text { color: var(--muted); }
   .lbl { display: block; font: 500 11px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; color: var(--muted); }
   .redline .lbl { color: inherit; opacity: .85; }
   .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+
+  .changes { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--bg); display: grid; gap: 8px; min-width: 0; }
+  .changes .lbl { margin: 0; }
+  .changes dd .was { display: block; color: var(--muted); font-size: 13px; }
+  .where .pill { margin-left: 8px; font-family: var(--font-body); }
+  .warn { margin: 0; font-size: 14px; color: var(--warn-fg); }
+  .revise { flex: 1 1 100%; display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
+  .revise textarea { background: var(--surface); min-height: 4.5rem; }
+  .thinking { margin: 0; font-size: 14px; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
+  .thinking::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) { .thinking::before { animation: pulse 1.2s ease-in-out infinite; } }
+  @keyframes pulse { 50% { opacity: .25; } }
 
   .why { margin: 0; }
   .evidence { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--line); color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
@@ -107,6 +126,9 @@
   .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .btn.quiet { border-color: transparent; color: var(--muted); }
   .btn.small { padding: 7px 10px; font-size: 13px; }
+  a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+  .writein { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; }
+  .writein > div { display: grid; gap: 4px; min-width: 0; }
   .btn:disabled { opacity: .55; cursor: default; }
   .btn:focus-visible, .tab:focus-visible, .seg button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .status { margin: 0; font-size: 14px; color: var(--muted); }
@@ -141,7 +163,7 @@
   <div class="wrap">
     <p class="eyebrow">__COMPANY__ knowledge base</p>
     <h1>Knowledge control panel</h1>
-    <p class="lede">Review what changed in your sources, choose what Claude learns from, and set the rules. Approved changes reach everyone's Claude within the hour.</p>
+    <p class="lede">Review what changed in your sources, choose what Claude learns from, and set the rules. Approved changes reach everyone's Claude after the next write-in run.</p>
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button class="tab" role="tab" id="tab-review" data-view="review">Review <span class="count" id="n-pending">0</span></button>
       <button class="tab" role="tab" id="tab-suggest" data-view="suggest">Suggest a change</button>
@@ -163,9 +185,9 @@
 (() => {
   const COMPANY = "__COMPANY__", SLUG = "__SLUG__";
   const state = {
-    db: null, user: null, mcp: null, me: null, canEdit: false, canWrite: null,
+    db: null, user: null, mcp: null, sample: null, kb: null, me: null, canEdit: false, canWrite: null,
     proposals: [], suggestions: [], sources: [], settings: null, runs: [], meta: null,
-    connectors: null, names: {}, ui: {}, view: "review", filter: "pending", loaded: false, unavailable: false,
+    connectors: null, names: {}, ui: {}, view: "review", filter: "pending", srcFilter: "all", loaded: false, unavailable: false,
   };
   const VIEWS = ["review", "suggest", "sources", "rules", "activity", "install"];
   const KIND = { crm: "From the CRM", call: "From a call", doc: "From a document", web: "From a web page", suggestion: "Suggested on this page" };
@@ -202,6 +224,8 @@
     for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
     return el;
   }
+  // Append children, skipping null and false (Node.append would print them as text).
+  const add = (el, ...kids) => { for (const k of kids.flat()) if (k != null && k !== false) el.append(k); };
   const fmtDate = (iso) => {
     if (!iso) return "";
     const d = new Date(iso);
@@ -261,34 +285,64 @@
   function focusLater(id) { requestAnimationFrame(() => { const el = document.getElementById(id); if (el) el.focus(); }); }
 
   // ---------- review ----------
+  const KIND_LABEL = { add: "Adds a line", edit: "Replaces a line", remove: "Removes a line", split: "Splits the file" };
+  const CONF_LABEL = { low: "Low confidence", medium: "Check before use", high: "High confidence" };
+  const audLabel = (a) => (a === "internal" ? "Internal" : "Customer-facing");
+  const placeOf = (x) => (x.file || "") + (x.section ? "  ›  " + x.section : "");
+
   function card(p) {
     const u = ui(p.id);
+    // While Claude's revision is open, the card shows the revised item.
+    const rev = u.rev && (u.mode === "revise" || u.mode === "edit") ? u.rev : null;
+    const v = rev ? Object.assign({}, p, itemFieldsOf(rev)) : p;
     const src = p.source || {};
-    const internal = p.audience === "internal";
+    const internal = v.audience === "internal";
     const meta = h("div", { class: "meta" },
       h("span", { class: "pill " + (internal ? "internal" : "public") }, internal ? "Internal" : "Customer-facing"),
-      p.confidence === "low" ? h("span", { class: "pill conf" }, "Low confidence") : p.confidence === "medium" ? h("span", { class: "pill conf" }, "Check before use") : null,
+      v.confidence === "low" ? h("span", { class: "pill conf" }, "Low confidence") : v.confidence === "medium" ? h("span", { class: "pill conf" }, "Check before use") : null,
       h("span", null, (src.kind === "suggestion" && p.suggested_by ? "Suggested by " + nameOf(p.suggested_by) : KIND[src.kind] || "From a source") + (src.name ? " (" + src.name + ")" : "") + (src.date ? " · " + fmtDate(src.date) : ""))
     );
-    const where = h("p", { class: "where" }, (p.file || "") + (p.section ? "  ›  " + p.section : ""));
+    const moved = !rev && p.original && placeOf(p.original) !== placeOf(p) ? p.original : null;
+    const where = h("p", { class: "where" }, placeOf(v),
+      rev && isNewSection(v) ? h("span", { class: "pill plain" }, "New section") : null,
+      moved ? "  (moved from " + placeOf(moved) + ")" : null);
     const redline = h("div", { class: "redline" });
-    if (p.change === "split") {
+    if (v.change === "split" && !rev) {
       redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, "Split plan"), h("p", { class: "text" }, p.final_text || p.proposed_text || "")));
     } else {
-      if (p.current_text) redline.append(h("div", { class: "del" }, h("span", { class: "lbl" }, p.change === "remove" ? "Removes" : "Now"), h("p", { class: "text" }, p.current_text)));
+      if (v.current_text) redline.append(h("div", { class: "del" }, h("span", { class: "lbl" }, v.change === "remove" ? "Removes" : "Now"), h("p", { class: "text" }, v.current_text)));
       if (u.mode === "edit") {
         const ta = h("textarea", { id: "edit-" + p.id, "aria-label": "Edit the proposed text", oninput: (e) => (u.draft = e.target.value) });
-        ta.value = u.draft != null ? u.draft : p.final_text || p.proposed_text || "";
+        ta.value = u.draft != null ? u.draft : rev ? rev.text : p.final_text || p.proposed_text || "";
         redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, "Your version"), ta));
+      } else if (rev) {
+        const same = rev.text === (p.proposed_text || "").trim();
+        if (!same && p.proposed_text && p.change !== "remove") redline.append(h("div", { class: "was" }, h("span", { class: "lbl" }, "First proposal"), h("p", { class: "text" }, p.proposed_text)));
+        if (v.change !== "remove") redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, same ? "Text (unchanged)" : "Claude's revision"), h("p", { class: "text" }, rev.text)));
       } else if (p.change !== "remove") {
-        redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, p.final_text ? "Approved text (edited)" : p.change === "add" ? "Adds" : "Proposed"), h("p", { class: "text" }, p.final_text || p.proposed_text || "")));
+        redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, p.final_text ? "Approved text (" + (p.revision_context ? "revised" : "edited") + ")" : p.change === "add" ? "Adds" : "Proposed"), h("p", { class: "text" }, p.final_text || p.proposed_text || "")));
       }
     }
     const url = safeUrl(src.url);
     const evidence = p.evidence ? h("blockquote", { class: "evidence" }, "“" + p.evidence + "”",
       h("cite", null, url ? h("a", { href: url, target: "_blank", rel: "noopener" }, src.title || "Open source") : src.title || "")) : null;
-    return h("article", { class: "card", "data-id": p.id }, meta, h("h3", null, p.title || "Untitled change"), where, redline,
-      p.why ? h("p", { class: "why" }, p.why) : null, evidence, footer(p, u));
+    return h("article", { class: "card", "data-id": p.id }, meta, h("h3", null, v.title || "Untitled change"), where, rev ? changesBox(p, rev) : null, redline,
+      v.why ? h("p", { class: "why" }, v.why) : null, evidence, footer(p, u));
+  }
+
+  // What Claude changed about the item, beyond the text.
+  function changesBox(p, r) {
+    const rows = [];
+    const row = (label, now, was) => rows.push(h("dt", null, label), h("dd", null, now, h("span", { class: "was" }, "was " + was)));
+    if (placeOf(r) !== placeOf(p)) row("Where", placeOf(r), placeOf(p));
+    if (r.change !== p.change) row("Kind", KIND_LABEL[r.change] || r.change, (KIND_LABEL[p.change] || p.change || "").toLowerCase());
+    if ((r.position || "") !== (p.position || "")) row("Position", r.position === "top" ? "Top of the section" : "End of the section", p.position === "top" ? "top of the section" : "end of the section");
+    if (r.audience !== p.audience) row("Audience", audLabel(r.audience), audLabel(p.audience).toLowerCase());
+    if ((r.confidence || "") !== (p.confidence || "")) row("Confidence", CONF_LABEL[r.confidence] || r.confidence || "Not set", (CONF_LABEL[p.confidence] || p.confidence || "not set").toLowerCase());
+    if (r.title !== (p.title || "")) row("Title", r.title, p.title || "none");
+    if (r.why !== (p.why || "")) row("Why", r.why, p.why || "none");
+    return h("div", { class: "changes" }, h("span", { class: "lbl" }, "What Claude changed"),
+      rows.length ? h("dl", { class: "facts" }, ...rows) : h("p", { class: "status" }, "Only the text. Where it goes, its kind and its labels stay as proposed."));
   }
 
   function footer(p, u) {
@@ -303,9 +357,11 @@
           h("button", { class: "btn primary", disabled: busy, onclick: () => {
             const text = (u.draft != null ? u.draft : p.final_text || p.proposed_text || "").trim();
             if (!text) { u.error = "The text can't be empty. Use Reject to drop this change."; return render(); }
-            save("proposals/" + p.id, p.id, { status: "approved", reviewer: state.me, reviewed_at: now(), final_text: text }, "Approved with your edits");
+            save("proposals/" + p.id, p.id, Object.assign({ status: "approved", reviewer: state.me, reviewed_at: now(), final_text: text }, revisionFields(p, u)), "Approved with your edits");
           } }, "Approve your version"),
           h("button", { class: "btn quiet", disabled: busy, onclick: () => { delete state.ui[p.id]; render(); } }, "Cancel"));
+      } else if (u.mode === "revise") {
+        box.append(revisePanel(p, u));
       } else if (u.mode === "reject") {
         const input = h("input", { type: "text", id: "reason-" + p.id, placeholder: "Why? (optional, helps tune what gets proposed)", "aria-label": "Reason for rejecting", oninput: (e) => (u.reason = e.target.value) });
         input.value = u.reason || "";
@@ -313,14 +369,18 @@
           h("button", { class: "btn", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, { status: "rejected", reviewer: state.me, reviewed_at: now(), reject_reason: (u.reason || "").trim() }, "Rejected") }, "Reject change"),
           h("button", { class: "btn quiet", disabled: busy, onclick: () => { delete state.ui[p.id]; render(); } }, "Cancel"));
       } else {
-        box.append(
+        add(box, 
           h("button", { class: "btn primary", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, { status: "approved", reviewer: state.me, reviewed_at: now() }, "Approved") }, "Approve"),
-          p.change !== "remove" && p.change !== "split" ? h("button", { class: "btn", disabled: busy, onclick: () => { u.mode = "edit"; render(); focusLater("edit-" + p.id); } }, "Edit, then approve") : null,
+          state.sample
+            ? h("button", { class: "btn", disabled: busy, onclick: () => { u.mode = "revise"; render(); focusLater("ctx-" + p.id); } }, "Revise with Claude")
+            : p.change !== "remove" && p.change !== "split"
+              ? h("button", { class: "btn", disabled: busy, onclick: () => { u.mode = "edit"; render(); focusLater("edit-" + p.id); } }, "Edit, then approve")
+              : null,
           h("button", { class: "btn quiet", disabled: busy, onclick: () => { u.mode = "reject"; render(); focusLater("reason-" + p.id); } }, "Reject"));
       }
     } else if (p.status === "approved") {
-      box.append(h("p", { class: "status" }, "Approved by " + by + ", " + fmtDate(p.reviewed_at) + ". It is written into the knowledge base at the next hourly run."));
-      if (state.canEdit) box.append(h("button", { class: "btn quiet", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, { status: "pending", reviewer: null, reviewed_at: null, final_text: null }, "Moved back to pending") }, "Move back to pending"));
+      box.append(h("p", { class: "status" }, "Approved by " + by + ", " + fmtDate(p.reviewed_at) + ". It is written into the knowledge base at the next write-in run."));
+      if (state.canEdit) box.append(h("button", { class: "btn quiet", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, Object.assign({ status: "pending", reviewer: null, reviewed_at: null, final_text: null, revision_context: null }, restoreOriginal(p)), "Moved back to pending") }, "Move back to pending"));
     } else if (p.status === "applied") {
       const c = safeUrl(p.commit_url);
       box.append(h("p", { class: "status" }, "In the knowledge base since " + fmtDate(p.applied_at) + ". Approved by " + by + ". ", c ? h("a", { href: c, target: "_blank", rel: "noopener" }, "See the change") : null));
@@ -331,6 +391,200 @@
     }
     if (u.error) box.append(h("p", { class: "error" }, u.error));
     return box;
+  }
+
+  // ---------- revise with Claude ----------
+  // The reviewer gives context in their own words. Claude revisits the whole item (text, file, section, kind,
+  // position, audience, confidence, title, why) and the reviewer approves the result.
+  const ITEM_KEYS = ["title", "file", "section", "change", "position", "current_text", "audience", "confidence", "why"];
+  const itemFieldsOf = (r) => Object.fromEntries(ITEM_KEYS.map((k) => [k, r[k] == null ? "" : r[k]]));
+  const itemOf = (p) => Object.assign(itemFieldsOf(p), { text: (p.final_text || p.proposed_text || "").trim() });
+  const bannedIn = (text) => (rules().banned_text || []).filter((b) => b && String(text || "").includes(b));
+  function restoreOriginal(p) {
+    if (!p.original) return {};
+    const o = {};
+    for (const k of ITEM_KEYS) if (k in p.original) o[k] = p.original[k];
+    return Object.assign(o, { original: null });
+  }
+  function revisionFields(p, u) {
+    if (!u.rev) return {};
+    const original = p.original || Object.fromEntries([...ITEM_KEYS, "proposed_text"].map((k) => [k, p[k] == null ? null : p[k]]));
+    return Object.assign(itemFieldsOf(u.rev), { original, revision_context: (u.asked || []).join("\n") });
+  }
+
+  // The knowledge base's files and their sections: from meta/kb, plus places that approved or applied changes created.
+  function kbFiles() {
+    const files = {};
+    for (const [f, d] of Object.entries((state.kb && state.kb.files) || {})) files[f] = Object.assign({}, d, { sections: [...(d.sections || [])] });
+    const strict = Object.keys(files).length > 0;
+    for (const p of state.proposals) {
+      if (!p.file || p.change === "split") continue;
+      const real = p.status === "applied" || p.status === "approved";
+      if (!files[p.file]) { if (strict && !real) continue; files[p.file] = { sections: [] }; }
+      if (p.section && (real || !strict) && !files[p.file].sections.includes(p.section)) files[p.file].sections.push(p.section);
+    }
+    return files;
+  }
+  const kbKnown = () => !!(state.kb && state.kb.files && Object.keys(state.kb.files).length);
+  function isNewSection(v) {
+    const f = kbFiles()[v.file];
+    return !!(kbKnown() && f && v.section && v.change !== "split" && !f.sections.includes(v.section));
+  }
+  function kbText(files) {
+    return Object.entries(files).map(([f, d]) => "- " + f + (d.audience ? " (" + d.audience + ")" : "") + (d.holds ? ". Holds: " + d.holds : "")
+      + ". Sections: " + (d.sections.length ? d.sections.map((x) => JSON.stringify(x)).join(", ") : "none yet")
+      + (d.format ? ". Format: " + d.format : "")
+      + (d.sample ? ". Sample:\n" + d.sample.split("\n").map((l) => "    " + l).join("\n") : "")).join("\n");
+  }
+
+  function sampleError(e) {
+    const c = e && e.code;
+    if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(c)) {
+      state.sample = null;
+      return "This page isn't allowed to ask Claude for you right now. Use Edit the text myself instead.";
+    }
+    if (c === "rate_limited") return "Claude is busy, or you've reached a usage limit. Try again in a few minutes.";
+    if (c === "session_expired") return "Sign in to Claude again, then try again.";
+    if (c === "refused") return "Claude declined to revise this. Change what you asked, or edit the text yourself.";
+    if (c === "invalid_json" || c === "empty_completion") return "Claude's answer couldn't be read. Press the button again.";
+    return "Claude didn't answer. Try again in a minute.";
+  }
+
+  function revisePrompt(p, u, ask) {
+    const r = rules();
+    const src = p.source || {};
+    const s = state.sources.find((x) => x.id === src.id) || {};
+    const never = [...(r.never_record || []), ...(s.never_record || [])];
+    const split = p.change === "split";
+    const parts = [
+      "You revisit one proposed change to " + COMPANY + "'s knowledge base, a set of files that Claude reads whenever the " + COMPANY + " team writes about the company, its products and its clients. A reviewer read the change and gave you context. Revisit the whole item, not only its wording: which file and section it belongs in, whether it adds a line, replaces a line or removes one, where in the section it goes, who may see it, its title, why it is proposed and how confident it is. Change whatever the reviewer's context calls for, plus anything that has to change as a result, and keep everything else as it is.",
+      "",
+      "The knowledge base files:",
+      kbText(kbFiles()),
+      state.kb && state.kb.routing ? "\nWhere each change goes, and how to write it:\n" + state.kb.routing : null,
+      "",
+      "Rules for your answer:",
+      "- file is one of the files above, exactly as written. section is one of that file's sections, exactly as written, or a new section name only if none fits; a new section is added at the end of the file.",
+      split ? "- This item is a plan to split a file. Keep change as split and put the revised plan in text."
+        : "- change is add, edit or remove. add needs no current_text. edit replaces current_text and remove deletes it, so current_text must be text that is already in the file, character for character. You cannot see the files, so use edit or remove only with the current text given below or a line the reviewer quoted. If the item moves to another file or section, make it an add unless the reviewer quoted the line it replaces.",
+      "- position is \"top\" only where the newest entry goes first, such as a release log; otherwise \"\".",
+      "- audience is internal or customer-facing, and must fit the file: files under internal/ are internal. Prospect and partner names only go in files under internal/.",
+      "- confidence is low, medium or high.",
+      "- text is the exact text to write into the file, in that file's format. For remove, text is \"\".",
+      "- Use only facts from the item, its evidence and the reviewer's context. Never invent anything.",
+      (r.banned_text || []).length ? "- text, title and why must never contain any of these characters or strings: " + JSON.stringify(r.banned_text) + ". Use commas, colons or full stops between clauses instead." : null,
+      never.length ? "- Never record: " + never.join("; ") + "." : null,
+      s.guidelines ? "- Guidelines for the source this came from: " + s.guidelines : null,
+      "- If the reviewer's context means this change should not be made at all, set drop to true and say why in note.",
+      "",
+      "The item as proposed:",
+      JSON.stringify(itemOf(p), null, 2),
+      p.evidence ? "Evidence from " + (src.title || src.name || "the source") + (src.date ? ", " + fmtDate(src.date) : "") + ": " + p.evidence : null,
+    ];
+    if (u.rev) parts.push("", "Your earlier revision, after the reviewer said " + JSON.stringify((u.asked || []).join(" / ")) + ":", JSON.stringify(u.rev, null, 2), "Start from your earlier revision, not from the item as proposed.");
+    parts.push("", "Reviewer's context:", ask, "",
+      "Reply with only a JSON object with exactly these keys: title, file, section, change, position, current_text, text, audience, confidence, why, drop (true or false), note (one short sentence for the reviewer on what you changed and why).");
+    return parts.filter((x) => x != null).join("\n");
+  }
+
+  function normalizeRev(out, base) {
+    const str = (v, d) => (v == null ? d : String(v));
+    const pick = (v, ok, d) => (ok.includes(v) ? v : d);
+    const change = base.change === "split" ? "split" : pick(out.change, ["add", "edit", "remove"], base.change);
+    return {
+      title: str(out.title, base.title).trim() || base.title,
+      file: str(out.file, base.file).trim().replace(/^\/?(skills\/[^/]+\/)?references\//, ""),
+      section: str(out.section, base.section).trim().replace(/^#+\s*/, ""),
+      change,
+      position: out.position == null ? base.position || "" : out.position === "top" ? "top" : "",
+      current_text: change === "add" || change === "split" ? "" : str(out.current_text, base.current_text).trim(),
+      text: change === "remove" ? "" : str(out.text, base.text).trim(),
+      audience: pick(out.audience, ["internal", "customer-facing"], base.audience),
+      confidence: pick(out.confidence, ["low", "medium", "high"], base.confidence),
+      why: str(out.why, base.why).trim(),
+    };
+  }
+  // Problems block approval; warnings only inform.
+  function revisionProblems(p, r) {
+    const out = [];
+    const files = kbFiles();
+    if (!r.file) out.push("Claude didn't say which file this goes in.");
+    else if (kbKnown() && !files[r.file]) out.push("The knowledge base has no file called " + r.file + ".");
+    if (!r.section && r.change !== "split") out.push("Claude didn't say which section this goes in.");
+    if ((r.change === "edit" || r.change === "remove") && !r.current_text) out.push("An edit or a removal needs the current text it replaces.");
+    if (r.change !== "remove" && !r.text) out.push("The revised text is empty.");
+    const banned = [...new Set([r.text, r.title, r.why].flatMap(bannedIn))];
+    if (banned.length) out.push("The revision contains banned text (" + banned.join(" ") + ").");
+    if (/^internal\//.test(r.file) && r.audience !== "internal") out.push("Files under internal/ are internal, but the revision is marked customer-facing.");
+    return out;
+  }
+  function revisionWarnings(p, u) {
+    const r = u.rev, out = [];
+    const quoted = (u.asked || []).join("\n");
+    if (r.current_text && r.current_text !== (p.current_text || "").trim() && !quoted.includes(r.current_text))
+      out.push("Claude changed the text this replaces. It has to match the file exactly, or the change fails when it's written in.");
+    if (isNewSection(r)) out.push("This adds a new section, " + r.section + ", at the end of " + r.file + ".");
+    return out;
+  }
+  const revisionReady = (p, u) => !!(u.rev && !u.thinking && !revisionProblems(p, u.rev).length);
+
+  async function revise(p, u) {
+    let ask = (u.context || "").trim();
+    const problems = u.rev ? revisionProblems(p, u.rev) : [];
+    const auto = !ask && problems.length > 0;
+    if (auto) ask = "Fix these problems and keep everything else: " + problems.join(" ");
+    if (!ask) { u.error = "Tell Claude what to change first."; render(); return focusLater("ctx-" + p.id); }
+    if (!state.sample) { u.error = sampleError({ code: "not_granted" }); return render(); }
+    const ctrl = new AbortController();
+    Object.assign(u, { error: "", thinking: true, ctrl });
+    render();
+    try {
+      const out = await state.sample.json(revisePrompt(p, u, ask), { signal: ctrl.signal, modelTier: "default", cache: false });
+      if (state.ui[p.id] !== u) return;
+      if (!out || typeof out !== "object" || Array.isArray(out)) throw { code: "invalid_json" };
+      if (out.drop === true) {
+        u.error = "Claude thinks this change shouldn't be made" + (out.note ? ": " + String(out.note) : ".") + " Reject it, or tell Claude more.";
+      } else {
+        u.rev = normalizeRev(out, u.rev || itemOf(p));
+        u.note = out.note ? String(out.note) : "";
+        if (!auto) (u.asked = u.asked || []).push(ask);
+        u.context = "";
+      }
+    } catch (e) {
+      if (state.ui[p.id] !== u) return;
+      if (!(e && e.code === "cancelled")) u.error = sampleError(e);
+    }
+    u.thinking = false; u.ctrl = null;
+    render();
+  }
+
+  function revisePanel(p, u) {
+    const thinking = !!u.thinking, busy = thinking || !!u.busy;
+    const r = u.rev;
+    const problems = r && !thinking ? revisionProblems(p, r) : [];
+    const warnings = r && !thinking ? revisionWarnings(p, u) : [];
+    const ready = revisionReady(p, u);
+    const kind = r ? r.change : p.change;
+    const ta = h("textarea", { id: "ctx-" + p.id, disabled: thinking, "aria-label": "Context for Claude",
+      placeholder: r ? "For example: keep it internal, but move it to Objections." : "For example: this is a client, not a prospect, so it belongs in the clients list. Make it customer-facing and drop the last sentence.",
+      oninput: (e) => (u.context = e.target.value) });
+    ta.value = u.context || "";
+    return h("div", { class: "revise" },
+      h("label", { class: "field", for: "ctx-" + p.id }, r ? "Anything else to change?" : "What should Claude change?",
+        h("small", null, r ? "Approve the revision above, or tell Claude what to change next." : "Give Claude the context in your own words. It revisits the whole item: the text, which file and section it goes in, whether it adds, replaces or removes a line, who can see it, and its title and labels. You check it, then approve.")),
+      ta,
+      thinking ? h("p", { class: "thinking", role: "status" }, "Claude is revisiting this change…") : null,
+      u.note && !thinking ? h("p", { class: "status" }, "Claude: " + u.note) : null,
+      ...warnings.map((w) => h("p", { class: "warn" }, w)),
+      ...problems.map((x) => h("p", { class: "error" }, x)),
+      problems.length ? h("p", { class: "hint" }, "Press Revise again and Claude fixes this, or tell it what to change.") : null,
+      h("div", { class: "actions" },
+        ready ? h("button", { class: "btn primary", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, Object.assign({ status: "approved", reviewer: state.me, reviewed_at: now(), final_text: r.change === "remove" ? null : r.text }, revisionFields(p, u)), "Approved Claude's revision") }, "Approve this version") : null,
+        h("button", { class: "btn" + (ready ? "" : " primary"), disabled: busy, onclick: () => revise(p, u) }, r ? "Revise again" : "Revise"),
+        thinking
+          ? h("button", { class: "btn quiet", onclick: () => { if (u.ctrl) u.ctrl.abort(); } }, "Stop")
+          : kind !== "remove" && kind !== "split" ? h("button", { class: "btn quiet", disabled: busy, onclick: () => { u.mode = "edit"; u.draft = r ? r.text : null; render(); focusLater("edit-" + p.id); } }, "Edit the text myself") : null,
+        thinking ? null : h("button", { class: "btn quiet", disabled: busy, onclick: () => { delete state.ui[p.id]; render(); } }, "Cancel")));
   }
 
   async function save(path, key, fields, done, create) {
@@ -345,28 +599,90 @@
     render();
   }
 
+  // Which source a change came from, as a key for the source filter.
+  function srcKey(p) {
+    const s = p.source || {};
+    if (s.kind === "suggestion") return "_suggestion";
+    if (s.id) return s.id;
+    const byName = s.name && state.sources.find((x) => x.name === s.name);
+    return byName ? byName.id : s.name ? "name:" + s.name : "_other";
+  }
+  function srcLabel(key, p) {
+    if (key === "_suggestion") return "Suggested on this page";
+    const doc = state.sources.find((x) => x.id === key);
+    if (doc) return doc.name || key;
+    const s = (p && p.source) || {};
+    return s.name || KIND[s.kind] || "Other";
+  }
+  function srcOrder(key) {
+    const doc = state.sources.find((x) => x.id === key);
+    return doc ? doc.order || 0 : key === "_suggestion" ? 900 : 950;
+  }
+
   function reviewView() {
+    const inStatus = (p) => (state.filter === "history" ? ["applied", "rejected", "failed"].includes(p.status) : p.status === state.filter);
+    const bySource = state.srcFilter === "all" ? state.proposals : state.proposals.filter((p) => srcKey(p) === state.srcFilter);
     const counts = { pending: 0, approved: 0 };
-    for (const p of state.proposals) if (p.status in counts) counts[p.status]++;
+    for (const p of bySource) if (p.status in counts) counts[p.status]++;
+    counts.approvedAll = state.proposals.filter((p) => p.status === "approved").length;
     const seg = h("div", { class: "seg", role: "group", "aria-label": "Filter changes" },
       ...[["pending", "Pending", counts.pending], ["approved", "Approved", counts.approved], ["history", "History", null]].map(([k, label, n]) =>
         h("button", { "aria-pressed": String(state.filter === k), onclick: () => { state.filter = k; render(); } }, label, n != null ? h("span", { class: "count" }, n) : null)));
-    const out = [seg];
+    // Sources with changes under the current tab, plus the chosen one even when it has none.
+    const opts = new Map();
+    for (const p of state.proposals) {
+      if (!inStatus(p)) continue;
+      const k = srcKey(p);
+      const o = opts.get(k) || { label: srcLabel(k, p), n: 0 };
+      o.n++; opts.set(k, o);
+    }
+    if (state.srcFilter !== "all" && !opts.has(state.srcFilter)) opts.set(state.srcFilter, { label: srcLabel(state.srcFilter, state.proposals.find((p) => srcKey(p) === state.srcFilter)), n: 0 });
+    let total = 0;
+    for (const o of opts.values()) total += o.n;
+    const picker = h("label", { class: "picker", for: "src-filter" }, "Source",
+      h("select", { id: "src-filter", onchange: (e) => { state.srcFilter = e.target.value; render(); } },
+        h("option", { value: "all", selected: state.srcFilter === "all" }, "All sources (" + total + ")"),
+        ...[...opts.entries()].sort((a, b) => srcOrder(a[0]) - srcOrder(b[0]) || a[1].label.localeCompare(b[1].label))
+          .map(([k, o]) => h("option", { value: k, selected: state.srcFilter === k }, o.label + " (" + o.n + ")"))));
+    const out = [h("div", { class: "toolbar" }, seg, picker)];
     if (!state.canEdit && state.filter === "pending") out.push(h("p", { class: "note" }, "You can read these changes and suggest new ones. Approving is for the knowledge base's editors."));
-    let items;
+    let items = bySource.filter(inStatus);
     if (state.filter === "history") {
       const key = (p) => p.applied_at || p.reviewed_at || p.created_at || "";
-      items = state.proposals.filter((p) => ["applied", "rejected", "failed"].includes(p.status)).sort((a, b) => (key(a) < key(b) ? 1 : -1)).slice(0, 150);
-    } else items = state.proposals.filter((p) => p.status === state.filter);
+      items = items.sort((a, b) => (key(a) < key(b) ? 1 : -1)).slice(0, 150);
+    }
     if (state.filter === "pending" && state.canEdit && items.length) out.push(bulkBar(items));
+    if (state.filter === "approved" && state.canEdit && counts.approvedAll) out.push(writeInCard(counts.approvedAll));
     const EMPTY = {
       pending: ["Nothing to review", "New changes appear here after each check of your sources."],
-      approved: ["Nothing waiting", "Approved changes wait here until the hourly run writes them in."],
+      approved: ["Nothing waiting", "Approved changes wait here until the write-in task writes them in."],
       history: ["No history yet", "Applied, rejected and failed changes are listed here."],
     };
-    if (!items.length) out.push(h("div", { class: "empty" }, h("strong", null, EMPTY[state.filter][0]), EMPTY[state.filter][1]));
+    if (!items.length && state.srcFilter !== "all") {
+      const name = srcLabel(state.srcFilter, state.proposals.find((p) => srcKey(p) === state.srcFilter));
+      out.push(h("div", { class: "empty" }, h("strong", null, "Nothing from " + name + " here"), "Pick another source, or see every source.",
+        h("div", null, h("button", { class: "btn small", onclick: () => { state.srcFilter = "all"; render(); } }, "Show all sources"))));
+    } else if (!items.length) out.push(h("div", { class: "empty" }, h("strong", null, EMPTY[state.filter][0]), EMPTY[state.filter][1]));
     for (const p of items) out.push(card(p));
     return out;
+  }
+
+  // The write-in task runs on its own schedule; this opens it so its owner can press Run now.
+  function writeInCard(n) {
+    const sc = schedule();
+    const url = safeUrl(sc.apply_url);
+    const last = state.runs.find((r) => r.task === "apply");
+    const when = sc.apply ? sc.apply.charAt(0).toLowerCase() + sc.apply.slice(1) : "on its schedule";
+    return h("div", { class: "card" },
+      h("div", { class: "writein" },
+        h("div", null,
+          h("h3", null, n + " approved change" + (n === 1 ? "" : "s") + " waiting to be written in"),
+          h("p", { class: "status" }, "The write-in task runs " + when + "." + (last ? " Last run " + fmtTime(last.started_at) + "." : ""))),
+        url ? h("a", { class: "btn primary", href: url, target: "_blank", rel: "noopener" }, "Write in now") : null),
+      h("p", { class: "hint" }, url
+        ? "Opens the write-in scheduled task. Press Run now there and every approved change lands in the knowledge base within a few minutes, then moves to History. Only the task's owner can run it."
+        : "The write-in task isn't linked yet, so changes wait for its next scheduled run."),
+      state.srcFilter !== "all" ? h("p", { class: "hint" }, "It writes every approved change, not only the ones from " + srcLabel(state.srcFilter, state.proposals.find((p) => srcKey(p) === state.srcFilter)) + ".") : null);
   }
 
   // What "Approve all" or "Reject all" (dflt) will do with each pending card, given what is open on it right now.
@@ -376,8 +692,10 @@
       if (u.mode === "reject") return { p, act: "reject", reason: (u.reason || "").trim() };
       if (u.mode === "edit") {
         const text = (u.draft != null ? u.draft : p.final_text || p.proposed_text || "").trim();
-        return { p, act: !text ? "skip" : text === (p.proposed_text || "").trim() ? "approve" : "edit", text };
+        const extra = revisionFields(p, u);
+        return { p, act: !text ? "skip" : text === (p.proposed_text || "").trim() && !u.rev ? "approve" : "edit", text, extra };
       }
+      if (u.mode === "revise") return revisionReady(p, u) ? { p, act: "edit", text: u.rev.change === "remove" ? null : u.rev.text, extra: revisionFields(p, u) } : { p, act: "skip" };
       return dflt === "reject" ? { p, act: "reject", reason: (reason || "").trim() } : { p, act: "approve" };
     });
   }
@@ -385,21 +703,22 @@
   function bulkBar(items) {
     const b = ui("_bulk");
     const count = (plan, a) => plan.filter((x) => x.act === a).length;
+    const from = state.srcFilter !== "all" ? " from " + srcLabel(state.srcFilter, items[0]) : "";
     const box = h("div", { class: "card" });
     if (b.busy) {
       box.append(h("p", { class: "status" }, "Saving " + b.done + " of " + b.total + "…"));
     } else if (b.confirm) {
       const plan = bulkPlan(items, b.confirm, b.reason);
       const approve = count(plan, "approve") + count(plan, "edit"), edited = count(plan, "edit"), reject = count(plan, "reject"), skip = count(plan, "skip");
-      const a = approve ? "approve " + approve + (edited ? " (" + edited + " with your edits)" : "") : "";
+      const a = approve ? "approve " + approve + (edited ? " (" + edited + " with your changes)" : "") : "";
       const r = reject ? "reject " + reject : "";
       const sentence = (b.confirm === "reject" ? [r, a] : [a, r]).filter(Boolean).join(" and ");
       const reasonBox = b.confirm === "reject" ? h("input", { type: "text", id: "bulk-reason", placeholder: "Why? (optional, used for every card without its own reason)", "aria-label": "Reason for rejecting", oninput: (e) => (b.reason = e.target.value) }) : null;
       if (reasonBox) reasonBox.value = b.reason || "";
-      box.append(h("p", null, sentence.charAt(0).toUpperCase() + sentence.slice(1) + "?" + (skip ? " " + skip + " card" + (skip > 1 ? "s" : "") + " with empty edits stay pending." : "")),
+      add(box, h("p", null, (sentence ? sentence.charAt(0).toUpperCase() + sentence.slice(1) + from + "?" : "Nothing to save.") + (skip ? " " + skip + (skip > 1 ? " cards" : " card") + " still being revised " + (skip > 1 ? "stay" : "stays") + " pending." : "")),
         reasonBox,
         h("div", { class: "actions" },
-          h("button", { class: "btn primary", onclick: () => runBulk(bulkPlan(items, b.confirm, b.reason)) }, "Yes, do it"),
+          h("button", { class: "btn primary", disabled: !sentence, onclick: () => runBulk(bulkPlan(items, b.confirm, b.reason)) }, "Yes, do it"),
           h("button", { class: "btn quiet", onclick: () => { b.confirm = false; render(); } }, "Cancel")));
     } else {
       const nA = items.length - count(bulkPlan(items, "approve"), "reject") - count(bulkPlan(items, "approve"), "skip");
@@ -407,7 +726,7 @@
       box.append(h("div", { class: "actions" },
           h("button", { class: "btn primary", onclick: () => { b.confirm = "approve"; render(); } }, "Approve all (" + nA + ")"),
           h("button", { class: "btn", onclick: () => { b.confirm = "reject"; render(); focusLater("bulk-reason"); } }, "Reject all (" + nR + ")")),
-        h("p", { class: "status" }, "Edit or open Reject on any card first. Edited cards are approved with your version and cards with Reject open are rejected, whichever button you press."));
+        h("p", { class: "status" }, "Revise or open Reject on any card first. Cards with a finished revision are approved with it, cards still being revised stay pending, and cards with Reject open are rejected, whichever button you press." + (from ? " Only the changes" + from + " are included." : "")));
     }
     if (b.error) box.append(h("p", { class: "error" }, b.error));
     return box;
@@ -422,7 +741,7 @@
     for (const x of todo) {
       const base = { reviewer: state.me, reviewed_at: now() };
       const fields = x.act === "reject" ? Object.assign(base, { status: "rejected", reject_reason: x.reason })
-        : Object.assign(base, { status: "approved" }, x.act === "edit" ? { final_text: x.text } : {});
+        : Object.assign(base, { status: "approved" }, x.act === "edit" ? Object.assign({ final_text: x.text }, x.extra || {}) : {});
       try {
         await state.db.doc("proposals/" + x.p.id).update(fields);
         delete state.ui[x.p.id];
@@ -432,7 +751,7 @@
     }
     b.busy = false;
     b.error = failed ? failed + " change" + (failed > 1 ? "s" : "") + " didn't save; they're still pending below with the reason." : "";
-    toast([ok.approved ? "Approved " + ok.approved : "", ok.rejected ? "rejected " + ok.rejected : ""].filter(Boolean).join(", ").replace(/^r/, "R") + (ok.approved ? ". Approved changes are written in at the next hourly run." : "."));
+    toast([ok.approved ? "Approved " + ok.approved : "", ok.rejected ? "rejected " + ok.rejected : ""].filter(Boolean).join(", ").replace(/^r/, "R") + (ok.approved ? ". Approved changes are written in at the next write-in run." : "."));
     render();
   }
 
@@ -502,6 +821,16 @@
     return keys.length ? keys.map((k) => k + ": " + (typeof st[k] === "object" ? JSON.stringify(st[k]) : st[k])).join("\n") : "No settings";
   }
 
+  // A resync re-reads one source from scratch at the next check, only when an editor asks for it.
+  function resyncLabel(s, rs) {
+    const win = s.type === "attio-crm" ? "the full client list" : "the last " + (rs.days || 30) + " days";
+    if (rs.status === "requested") return "From scratch, " + win + ". Requested by " + nameOf(rs.requested_by) + ", " + fmtTime(rs.requested_at) + ". It runs at the next check of sources.";
+    if (rs.status === "running") return "From scratch, " + win + ". In progress since " + fmtTime(rs.started_at) + (rs.done_until ? ", read back to " + fmtDate(rs.done_until) : "") + ". It continues at the next check.";
+    if (rs.status === "done") return "From scratch, " + win + ". Done " + fmtTime(rs.done_at) + (rs.items_read != null ? ": " + rs.items_read + " read, " + (rs.proposals || 0) + " proposed" : "") + ".";
+    if (rs.status === "failed") return "Failed " + fmtTime(rs.done_at) + ": " + (rs.error || "unknown reason");
+    return "";
+  }
+
   function sourceCard(s) {
     const u = ui("src-" + s.id);
     if (u.mode === "edit") return sourceForm(s, u);
@@ -509,24 +838,45 @@
     const stats = (state.meta && state.meta.stats && state.meta.stats[s.id]) || null;
     const cursor = state.meta && state.meta.cursors && state.meta.cursors[s.id];
     const bf = s.backfill || {};
+    const rs = s.resync || {};
     const facts = h("dl", { class: "facts" },
       h("dt", null, "What to look for"), h("dd", null, s.guidelines || "No guidelines yet"),
       h("dt", null, "Never record"), h("dd", null, (s.never_record || []).length ? s.never_record.join("\n") : "Only the global rules"),
       h("dt", null, "Settings"), h("dd", null, settingsSummary(s)),
       h("dt", null, "Last read"), h("dd", null, s.type === "attio-crm" ? "Reads the full client list on every run" + (stats ? " · last run " + fmtDate(stats.at) + ": " + (stats.items_read || 0) + " read, " + (stats.proposals || 0) + " proposed" : "")
         : cursor ? "Up to " + fmtTime(cursor) + (stats ? " · last run: " + (stats.items_read || 0) + " read, " + (stats.proposals || 0) + " proposed" : "") : "Starts at the next run, from that day on"),
-      bf.status && bf.status !== "cancelled" ? [h("dt", null, "Catch-up"), h("dd", null, fmtDate(bf.from) + " to " + fmtDate(bf.to) + ": " + (bf.status === "done" ? "done" : bf.status === "running" ? "in progress, done up to " + fmtDate(bf.done_until) : "starts at the next run"))] : null);
+      bf.status && bf.status !== "cancelled" ? [h("dt", null, "Catch-up"), h("dd", null, fmtDate(bf.from) + " to " + fmtDate(bf.to) + ": " + (bf.status === "done" ? "done" : bf.status === "running" ? "in progress, done up to " + fmtDate(bf.done_until) : "starts at the next run"))] : null,
+      rs.status && rs.status !== "cancelled" ? [h("dt", null, "Resync"), h("dd", null, resyncLabel(s, rs))] : null);
     const box = h("div", { class: "actions" });
     const b = ui("bf-" + s.id);
+    const r = ui("rs-" + s.id);
     const catching = ["requested", "running"].includes(bf.status);
+    const resyncing = ["requested", "running"].includes(rs.status);
     if (state.canEdit) {
-      box.append(
+      add(box, 
         h("button", { class: "btn", onclick: () => { u.mode = "edit"; u.draft = clone(s); render(); } }, "Edit"),
         h("button", { class: "btn quiet", disabled: !!u.busy, onclick: () => save("sources/" + s.id, "src-" + s.id, { enabled: !s.enabled }, s.enabled ? "Turned off" : "Turned on") }, s.enabled ? "Turn off" : "Turn on"),
+        s.enabled && !resyncing && !r.open ? h("button", { class: "btn quiet", onclick: () => { r.open = true; render(); focusLater("rs-" + s.id + "-go"); } }, "Resync from scratch") : null,
+        rs.status === "requested" ? h("button", { class: "btn quiet", disabled: !!r.busy, onclick: () => save("sources/" + s.id, "rs-" + s.id, { resync: Object.assign({}, rs, { status: "cancelled", cancelled_by: state.me, cancelled_at: now() }) }, "Resync cancelled") }, "Cancel resync") : null,
         t.catchUp && !b.open ? h("button", { class: "btn quiet", onclick: () => { b.open = true; render(); } }, "Catch up on older items") : null,
         catching ? h("button", { class: "btn quiet", disabled: !!b.busy, onclick: () => save("sources/" + s.id, "bf-" + s.id, { backfill: { status: "cancelled" } }, "Catch-up cancelled") }, "Cancel catch-up") : null);
     }
     if (u.error) box.append(h("p", { class: "error" }, u.error));
+    if (r.error && !r.open) box.append(h("p", { class: "error" }, r.error));
+    const resync = state.canEdit && r.open ? h("fieldset", null, h("legend", null, "Resync from scratch"),
+      h("p", { class: "hint" }, (s.type === "attio-crm"
+        ? "Reads the full client list again as if this source were new, and compares every client with the knowledge base."
+        : "Reads this source again as if it were new: every item in the window below, ignoring where it left off.")
+        + " It runs only when you ask, at the next check of sources, and reads only this source. Anything already in the knowledge base, waiting for review or rejected before is not proposed again."),
+      s.type === "attio-crm" ? null : h("div", { class: "grid2", style: "max-width: 26rem" }, h("label", { class: "field", for: "rs-" + s.id + "-days" }, "Window",
+        h("select", { id: "rs-" + s.id + "-days", onchange: (e) => (r.days = Number(e.target.value)) },
+          ...[7, 30, 60, 90].map((n) => h("option", { value: n, selected: Number(r.days || 30) === n }, "Last " + n + " days"))))),
+      h("div", { class: "actions" },
+        h("button", { class: "btn small primary", id: "rs-" + s.id + "-go", disabled: !!r.busy, onclick: () => save("sources/" + s.id, "rs-" + s.id,
+          { resync: { status: "requested", days: s.type === "attio-crm" ? null : Number(r.days || 30), requested_by: state.me, requested_at: now() } },
+          "Resync requested. It runs at the next check of sources.") }, "Request resync"),
+        h("button", { class: "btn small quiet", onclick: () => { delete state.ui["rs-" + s.id]; render(); } }, "Cancel")),
+      r.error ? h("p", { class: "error" }, r.error) : null) : null;
     const catchUp = state.canEdit && t.catchUp && b.open ? h("fieldset", null, h("legend", null, "Catch up on older items"),
       h("p", { class: "hint" }, "Sources read only new items from the day they are added. To read older ones, choose a window. Each daily run works through it a few items at a time, within the per-run limit."),
       h("div", { class: "grid2" },
@@ -541,7 +891,7 @@
       b.error ? h("p", { class: "error" }, b.error) : null) : null;
     return h("article", { class: "card" + (s.enabled ? "" : " off") },
       h("div", { class: "meta" }, h("span", { class: "pill " + (s.enabled ? "good" : "plain") }, s.enabled ? "On" : "Off"), h("span", { class: "pill plain" }, t.label), connectorChip(s.type)),
-      h("h3", null, s.name || s.id), s.description ? h("p", { class: "why" }, s.description) : null, facts, catchUp, box);
+      h("h3", null, s.name || s.id), s.description ? h("p", { class: "why" }, s.description) : null, facts, resync, catchUp, box);
   }
 
   function input(id, label, value, oninput, attrs) {
@@ -833,6 +1183,7 @@
     const ids = new Set();
     for (const p of state.proposals) { if (p.reviewer) ids.add(p.reviewer); if (p.suggested_by) ids.add(p.suggested_by); }
     for (const s of state.suggestions) if (s.created_by) ids.add(s.created_by);
+    for (const s of state.sources) if (s.resync && s.resync.requested_by) ids.add(s.resync.requested_by);
     if (state.user && ids.size) state.names = await state.user.profiles([...ids]);
     if (mine !== seq) return;
     document.getElementById("n-pending").textContent = state.proposals.filter((p) => p.status === "pending").length;
@@ -843,7 +1194,13 @@
     else if (!state.loaded) out = [h("div", { class: "empty" }, h("strong", null, "Loading"), "The control panel appears as soon as the page connects.")];
     else out = { review: reviewView, suggest: suggestView, sources: sourcesView, rules: rulesView, activity: activityView, install: installView }[state.view]();
     document.getElementById("main").replaceChildren(...out.flat().filter(Boolean));
-    if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+    if (focusId) {
+      const el = document.getElementById(focusId);
+      if (el) {
+        el.focus();
+        try { if (el.tagName === "TEXTAREA" || el.type === "text") el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
+      }
+    }
   }
 
   for (const v of VIEWS) document.getElementById("tab-" + v).addEventListener("click", () => { state.view = v; render(); });
@@ -857,6 +1214,7 @@
     const [db, user, mcp] = await Promise.all([use("db"), use("user"), use("mcp")]);
     if (!db) { state.unavailable = true; return render(); }
     state.db = db; state.user = user; state.mcp = mcp;
+    use("sample").then((s) => { state.sample = typeof s === "function" ? s : null; render(); }).catch(() => {});
     if (user) {
       const me = await user.me();
       state.me = me.id; state.canEdit = me.canEdit;
@@ -879,6 +1237,7 @@
     db.collection("runs").orderBy("started_at", "desc").limit(30).onSnapshot((s) => { state.runs = list(s); render(); }, onErr);
     db.doc("config/settings").onSnapshot((d) => { state.settings = d.exists ? d.data() : null; render(); }, onErr);
     db.doc("meta/ingest").onSnapshot((d) => { state.meta = d.exists ? d.data() : null; render(); }, onErr);
+    db.doc("meta/kb").onSnapshot((d) => { state.kb = d.exists ? d.data() : null; render(); }, () => {});
   }
   boot();
 })();

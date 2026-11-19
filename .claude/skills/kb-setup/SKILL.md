@@ -70,17 +70,21 @@ Then replace `<owner>` in `README.md` with the GitHub owner.
        { "path": "meta",        "read": "view", "write": "admin" },
        { "path": "suggestions", "read": "view", "write": "interact" } ] },
      "user": { "scopes": ["profile"] },
+     "sample": {},
      "mcp": { "servers": [
        { "server": "claude_ai_Attio", "tools": ["list-attribute-definitions", "list-records"] },
        { "server": "claude_ai_Google_Drive", "tools": ["search_files"] } ] } }
    ```
+   `sample` is what lets Revise with Claude on the Review tab ask Claude, on the account of whoever is looking at the page. Each person is asked to allow it the first time. Without it the page falls back to "Edit, then approve".
+
    The publish result names each connector's display name. The page calls them as "Attio" and "Google Drive"; if a display name differs, fix the page's calls and publish again.
 2. Replace `__REVIEW_URL__` with the page URL in `kb.yaml`, `README.md` and `skills/<slug>-knowledge/SKILL.md`.
 3. Seed the page's database with ArtifactData, in one `batch`:
-   - `config/settings`: `{ rules: <kb.yaml seed.rules>, schedule: { ingest_every: <seed.schedule.ingest_every, with tz set to the person's time zone, e.g. Asia/Kolkata>, apply: "Every hour", ingest_url: "", apply_url: "" }, repo_url: "https://github.com/<owner>/<repo>" }`. Ask how often to read the sources (every few hours, daily at a time, weekly, or only on request) and their time zone, or use daily at 03:00 local.
+   - `config/settings`: `{ rules: <kb.yaml seed.rules>, schedule: { ingest_every: <seed.schedule.ingest_every, with tz set to the person's time zone, e.g. Asia/Kolkata>, apply: <when the apply task really runs, in plain words; "Every hour" for the default in step 7>, ingest_url: "", apply_url: "" }, repo_url: "https://github.com/<owner>/<repo>" }`. Ask how often to read the sources (every few hours, daily at a time, weekly, or only on request) and their time zone, or use daily at 03:00 local.
+   - `meta/kb`: the map of the knowledge base that Revise with Claude reads to know which files and sections a change can go to. Build it from the files as they are now, exactly as step 7 of `ops/apply.md` describes: `{ files: { "<path under references/>": { holds, audience, sections, sample, format } }, routing, source, updated_at }`. The apply task refreshes it after every push, so seed it here only once.
    - `sources/<id>` per chosen source: `{ name, type, enabled: true, description, guidelines, never_record: [], settings, order }`. Use the defaults for the type: short plain-English description and guidelines that a non-technical colleague understands.
    - `meta/ingest`: `{ cursors: {}, last_ids: {}, stats: {}, last_run: null }`
-4. Check it once: ArtifactData `list` on `sources` shows the seeded docs. A write to `sources` with `as_level: "interact"` is refused.
+4. Check it once: ArtifactData `list` on `sources` shows the seeded docs, and `get` on `meta/kb` lists every file in INDEX.md. A write to `sources` with `as_level: "interact"` is refused.
 5. Tell the person how to share the page: approvers as **Editor**, colleagues who should suggest corrections as **Contributor**, read-only people as **Viewer**.
 
 ## 6. Commit and push
@@ -102,7 +106,8 @@ Use the RemoteTrigger tool (load the `schedule` skill for the request shape). At
 
 - New tasks get every connector on the account by default. Check the create result: ingest should list only the connectors its sources need, and apply none. If apply lists any, send an update with `clear_mcp_connections: true`, because apply handles text that came from outside and should have no tools beyond the repo and the page.
 - Save both request bodies as `ops/routines.json`, commit and push.
-- Write each task's link (`https://claude.ai/code/routines/<id>`) into `config/settings.schedule.ingest_url` and `apply_url`, so the Activity tab can open them.
+- Write each task's link (`https://claude.ai/code/routines/<id>`) into `config/settings.schedule.ingest_url` and `apply_url`, so the Activity tab can open them and the Approved tab's "Write in now" card can link to the apply task.
+- `config/settings.schedule.apply` is shown to reviewers as when approved changes get written in. If the apply task was created with anything other than the hourly schedule above, set it to a plain description of the real one, for example "Weekdays at 9:00 (Asia/Kolkata)".
 - **If RemoteTrigger isn't available on this surface:** give the person the table above to fill in at claude.ai/code/routines, then New routine, one field at a time, and ask them to paste back the two routine links.
 - Run ingest once now (a first run is always due). It records the cursors, so sources start from today, and reads the full client list if a CRM source is on. Then check that the Activity tab shows the run.
 

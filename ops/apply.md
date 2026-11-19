@@ -35,15 +35,26 @@ You run on a schedule with nobody watching. Write every proposal that a person a
 6. Record the outcome with one ArtifactData `batch`, pinning each entry's `if_version` to the version you read:
    - Applied: `status: "applied"`, `applied_at`, `commit_url` (`https://github.com/<owner>/<repo>/commit/<sha>`, taken from `git remote get-url origin`).
    - Failed: `status: "failed"`, `failure`.
-7. **File budget.** If `check_kb.py` printed a `BUDGET` warning for a file, and no `pending` or `approved` proposal with `change: "split"` exists for that file, create one:
+7. **Refresh the map of the knowledge base.** Only if the push in step 5 succeeded, write the control panel document `meta/kb` with ArtifactData `set`, built from the files as they now are on `main`. The control panel's Revise with Claude uses it to know where changes can go.
+   - Before writing, get `meta/kb` with ArtifactData. If it exists, pin `if_version` on the `set` to the version you read. If the write is refused for a version conflict, get it again and retry once.
+   - `files`: one entry per file, keyed by its path under `references/` exactly as in INDEX.md: `{ holds, audience, sections, sample, format }`
+     - `holds` and `audience`: from the file's row in INDEX.md
+     - `sections`: every `##` heading in the file except Contents, text only, in order
+     - `sample`: the first 1 to 3 content lines under the first section
+     - `format`: the file's top HTML comment, if it has one
+   - `routing`: if one of the knowledge files says where each kind of change goes and how to write it (for example a `kb-maintenance.md` with a "Where each change goes, and how to write it" section), the text of that section. Otherwise `""`: the `holds` of each file is then the only routing guide.
+   - `source`: what you built it from, for example `"INDEX.md and the files' ## headings"`
+   - `updated_at`: now, as an ISO timestamp
+   - If this write fails, say so in the run summary and carry on.
+8. **File budget.** If `check_kb.py` printed a `BUDGET` warning for a file, and no `pending` or `approved` proposal with `change: "split"` exists for that file, create one:
    - `title: "Split <file> into smaller files (it is <n> KB)"`, `file`: that file, `section: ""`, `current_text: ""`
    - `proposed_text`: the new file names, each with the sections it would take
    - `audience`: from INDEX.md
    - `source: { kind: "web", id: "check_kb", name: "File size check", title: "File size budget" }`
    - `evidence`: the warning line, `why: "Smaller files keep each task's context small."`
    - `confidence: "high"`, `status: "pending"`
-8. Write a `runs/<YYYYMMDD-HHMM>-apply` document: `{ task: "apply", started_at, finished_at, status: "ok" or "failed", summary, counts: {applied, failed, suggestions_converted} }`. `summary` is one plain sentence, for example "Wrote 3 approved changes into the knowledge base."
-9. Reply with one line per proposal: id, applied or failed, and why.
+9. Write a `runs/<YYYYMMDD-HHMM>-apply` document: `{ task: "apply", started_at, finished_at, status: "ok" or "failed", summary, counts: {applied, failed, suggestions_converted} }`. `summary` is one plain sentence, for example "Wrote 3 approved changes into the knowledge base."
+10. Reply with one line per proposal: id, applied or failed, and why.
 
 ## Splitting a file
 
