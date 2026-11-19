@@ -167,6 +167,7 @@
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button class="tab" role="tab" id="tab-review" data-view="review">Review <span class="count" id="n-pending">0</span></button>
       <button class="tab" role="tab" id="tab-suggest" data-view="suggest">Suggest a change</button>
+      <button class="tab" role="tab" id="tab-files" data-view="files">Files</button>
       <button class="tab" role="tab" id="tab-sources" data-view="sources">Sources</button>
       <button class="tab" role="tab" id="tab-rules" data-view="rules">Rules</button>
       <button class="tab" role="tab" id="tab-activity" data-view="activity">Activity</button>
@@ -189,7 +190,7 @@
     proposals: [], suggestions: [], sources: [], settings: null, runs: [], meta: null, applyMeta: null,
     connectors: null, names: {}, ui: {}, view: "review", filter: "pending", srcFilter: "all", loaded: false, unavailable: false,
   };
-  const VIEWS = ["review", "suggest", "sources", "rules", "activity", "install"];
+  const VIEWS = ["review", "suggest", "files", "sources", "rules", "activity", "install"];
   const KIND = { crm: "From the CRM", call: "From a call", doc: "From a document", web: "From a web page", suggestion: "Suggested on this page" };
   const TYPES = {
     "attio-crm": { label: "Attio clients", connector: "Attio", catchUp: false,
@@ -289,7 +290,7 @@
   function focusLater(id) { requestAnimationFrame(() => { const el = document.getElementById(id); if (el) el.focus(); }); }
 
   // ---------- review ----------
-  const KIND_LABEL = { add: "Adds a line", edit: "Replaces a line", remove: "Removes a line", split: "Splits the file" };
+  const KIND_LABEL = { add: "Adds a line", edit: "Replaces a line", remove: "Removes a line", split: "Splits the file", restructure: "Changes the file structure" };
   const CONF_LABEL = { low: "Low confidence", medium: "Check before use", high: "High confidence" };
   const audLabel = (a) => (a === "internal" ? "Internal" : "Customer-facing");
   const placeOf = (x) => (x.file || "") + (x.section ? "  ›  " + x.section : "");
@@ -301,17 +302,23 @@
     const v = rev ? Object.assign({}, p, itemFieldsOf(rev)) : p;
     const src = p.source || {};
     const internal = v.audience === "internal";
+    const structure = p.change === "restructure";
     const meta = h("div", { class: "meta" },
-      h("span", { class: "pill " + (internal ? "internal" : "public") }, internal ? "Internal" : "Customer-facing"),
+      structure ? h("span", { class: "pill plain" }, "File structure") : h("span", { class: "pill " + (internal ? "internal" : "public") }, internal ? "Internal" : "Customer-facing"),
       v.confidence === "low" ? h("span", { class: "pill conf" }, "Low confidence") : v.confidence === "medium" ? h("span", { class: "pill conf" }, "Check before use") : null,
       h("span", null, (src.kind === "suggestion" && p.suggested_by ? "Suggested by " + nameOf(p.suggested_by) : KIND[src.kind] || "From a source") + (src.name ? " (" + src.name + ")" : "") + (src.date ? " · " + fmtDate(src.date) : ""))
     );
     const moved = !rev && p.original && placeOf(p.original) !== placeOf(p) ? p.original : null;
-    const where = h("p", { class: "where" }, placeOf(v),
+    const where = h("p", { class: "where" }, structure ? "Files and sections of the knowledge base" : placeOf(v),
+      v.new_file ? h("span", { class: "pill plain" }, "New file") : null,
       rev && isNewSection(v) ? h("span", { class: "pill plain" }, "New section") : null,
       moved ? "  (moved from " + placeOf(moved) + ")" : null);
     const redline = h("div", { class: "redline" });
-    if (v.change === "split" && !rev) {
+    if (structure) {
+      const steps = planLines(p.plan);
+      redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, "Plan"),
+        steps.length ? h("ol", { class: "steps" }, ...steps.map((s) => h("li", null, s))) : h("p", { class: "text" }, p.proposed_text || "")));
+    } else if (v.change === "split" && !rev) {
       redline.append(h("div", { class: "ins" }, h("span", { class: "lbl" }, "Split plan"), h("p", { class: "text" }, p.final_text || p.proposed_text || "")));
     } else {
       if (v.current_text) redline.append(h("div", { class: "del" }, h("span", { class: "lbl" }, v.change === "remove" ? "Removes" : "Now"), h("p", { class: "text" }, v.current_text)));
@@ -330,7 +337,8 @@
     const url = safeUrl(src.url);
     const evidence = p.evidence ? h("blockquote", { class: "evidence" }, "“" + p.evidence + "”",
       h("cite", null, url ? h("a", { href: url, target: "_blank", rel: "noopener" }, src.title || "Open source") : src.title || "")) : null;
-    return h("article", { class: "card", "data-id": p.id }, meta, h("h3", null, v.title || "Untitled change"), where, rev ? changesBox(p, rev) : null, redline,
+    const newFile = v.new_file ? h("p", { class: "status" }, "Creates the file " + v.file + ". It holds: " + stop(v.new_file.holds || "not said") + (v.new_file.read_when ? " Read when: " + stop(v.new_file.read_when) : "")) : null;
+    return h("article", { class: "card", "data-id": p.id }, meta, h("h3", null, v.title || "Untitled change"), where, newFile, rev ? changesBox(p, rev) : null, redline,
       v.why ? h("p", { class: "why" }, v.why) : null, evidence, footer(p, u));
   }
 
@@ -339,6 +347,7 @@
     const rows = [];
     const row = (label, now, was) => rows.push(h("dt", null, label), h("dd", null, now, h("span", { class: "was" }, "was " + was)));
     if (placeOf(r) !== placeOf(p)) row("Where", placeOf(r), placeOf(p));
+    if (r.new_file && !p.new_file) row("New file", r.file + " is created for this", "going into an existing file");
     if (r.change !== p.change) row("Kind", KIND_LABEL[r.change] || r.change, (KIND_LABEL[p.change] || p.change || "").toLowerCase());
     if ((r.position || "") !== (p.position || "")) row("Position", r.position === "top" ? "Top of the section" : "End of the section", p.position === "top" ? "top of the section" : "end of the section");
     if (r.audience !== p.audience) row("Audience", audLabel(r.audience), audLabel(p.audience).toLowerCase());
@@ -375,7 +384,7 @@
       } else {
         add(box, 
           h("button", { class: "btn primary", disabled: busy, onclick: () => save("proposals/" + p.id, p.id, { status: "approved", reviewer: state.me, reviewed_at: now() }, "Approved") }, "Approve"),
-          state.sample
+          p.change === "restructure" ? null : state.sample
             ? h("button", { class: "btn", disabled: busy, onclick: () => { u.mode = "revise"; render(); focusLater("ctx-" + p.id); } }, "Revise with Claude")
             : p.change !== "remove" && p.change !== "split"
               ? h("button", { class: "btn", disabled: busy, onclick: () => { u.mode = "edit"; render(); focusLater("edit-" + p.id); } }, "Edit, then approve")
@@ -401,34 +410,260 @@
   // The reviewer gives context in their own words. Claude revisits the whole item (text, file, section, kind,
   // position, audience, confidence, title, why) and the reviewer approves the result.
   const ITEM_KEYS = ["title", "file", "section", "change", "position", "current_text", "audience", "confidence", "why"];
-  const itemFieldsOf = (r) => Object.fromEntries(ITEM_KEYS.map((k) => [k, r[k] == null ? "" : r[k]]));
+  const itemFieldsOf = (r) => Object.assign(Object.fromEntries(ITEM_KEYS.map((k) => [k, r[k] == null ? "" : r[k]])), { new_file: r.new_file || null });
   const itemOf = (p) => Object.assign(itemFieldsOf(p), { text: (p.final_text || p.proposed_text || "").trim() });
   const bannedIn = (text) => (rules().banned_text || []).filter((b) => b && String(text || "").includes(b));
   function restoreOriginal(p) {
     if (!p.original) return {};
     const o = {};
     for (const k of ITEM_KEYS) if (k in p.original) o[k] = p.original[k];
-    return Object.assign(o, { original: null });
+    return Object.assign(o, { new_file: p.original.new_file || null, original: null });
   }
   function revisionFields(p, u) {
     if (!u.rev) return {};
-    const original = p.original || Object.fromEntries([...ITEM_KEYS, "proposed_text"].map((k) => [k, p[k] == null ? null : p[k]]));
+    const original = p.original || Object.fromEntries([...ITEM_KEYS, "proposed_text", "new_file"].map((k) => [k, p[k] == null ? null : p[k]]));
     return Object.assign(itemFieldsOf(u.rev), { original, revision_context: (u.asked || []).join("\n") });
   }
 
-  // The knowledge base's files and their sections: from meta/kb, plus places that approved or applied changes created.
+  // The knowledge base's files and their sections: from meta/kb, plus what approved changes will create at the next write-in.
   function kbFiles() {
     const files = {};
     for (const [f, d] of Object.entries((state.kb && state.kb.files) || {})) files[f] = Object.assign({}, d, { sections: [...(d.sections || [])] });
     const strict = Object.keys(files).length > 0;
-    for (const p of state.proposals) {
+    const when = (p) => String(p.reviewed_at || p.created_at || "");
+    for (const p of [...state.proposals].sort((x, y) => when(x).localeCompare(when(y)))) {
+      if (p.change === "restructure") { if (p.status === "approved" && p.plan) runPlan(files, p.plan); continue; }
       if (!p.file || p.change === "split") continue;
       const real = p.status === "applied" || p.status === "approved";
-      if (!files[p.file]) { if (strict && !real) continue; files[p.file] = { sections: [] }; }
+      if (!files[p.file]) {
+        if (strict && !real) continue;
+        files[p.file] = Object.assign({ sections: [] }, real && p.new_file ? { holds: p.new_file.holds, audience: p.new_file.audience, pending: p.status === "approved" } : {});
+      }
       if (p.section && (real || !strict) && !files[p.file].sections.includes(p.section)) files[p.file].sections.push(p.section);
     }
     return files;
   }
+
+  // ---------- file structure ----------
+  // A plan is a list of steps that the apply task carries out in order. The page checks it against the map of the
+  // knowledge base before anyone can approve it.
+  const FILE_RE = /^([a-z0-9][a-z0-9-]*\/)?[a-z0-9][a-z0-9-]*\.md$/;
+  const isInternal = (aud) => /^internal\b/i.test(String(aud || "").trim());
+  const stop = (s) => (/[.!?]$/.test(String(s || "").trim()) ? String(s).trim() : String(s || "").trim() + ".");
+  const quote = (s) => "\u201c" + s + "\u201d";
+  const cleanPath = (f) => String(f == null ? "" : f).trim().replace(/^\/?(skills\/[^/]+\/)?references\//, "");
+  function newFileProblems(f, nf, files) {
+    const out = [];
+    if (!FILE_RE.test(f || "")) out.push("A file name is lowercase letters, digits and hyphens and ends in .md, for example partners.md or internal/partners.md.");
+    else if (files[f]) out.push("The knowledge base already has a file called " + f + ".");
+    if (!nf || !String(nf.holds || "").trim()) out.push("A new file needs a line on what it holds, so new facts can be routed to it.");
+    if (/^internal\//.test(f || "") && nf && !isInternal(nf.audience)) out.push("Files under internal/ are internal, but " + f + " is marked customer-facing.");
+    return out;
+  }
+  // Carries a plan out on a copy of the map, and returns what is wrong with it.
+  function runPlan(files, plan) {
+    const out = [];
+    const steps = plan && Array.isArray(plan.steps) ? plan.steps : [];
+    if (!steps.length) out.push("The plan has no steps.");
+    steps.forEach((s, i) => {
+      const bad = (m) => { out.push("Step " + (i + 1) + ": " + m); };
+      if (s.do === "create_file") {
+        const errs = newFileProblems(s.file, s, files);
+        if (errs.length) return errs.forEach(bad);
+        files[s.file] = { holds: s.holds, audience: s.audience, sections: [], pending: true };
+      } else if (s.do === "move_section" || s.do === "move_text") {
+        const from = files[s.from], to = files[s.to];
+        if (!from) return bad("The knowledge base has no file called " + (s.from || "(none)") + ".");
+        if (!to) return bad("The knowledge base has no file called " + (s.to || "(none)") + ". Create it in an earlier step.");
+        if (s.from === s.to && s.do === "move_section") return bad("The section is already in " + s.to + ".");
+        if (isInternal(from.audience) && !isInternal(to.audience)) return bad("It would move internal content from " + s.from + " into " + s.to + ", which customers may see.");
+        if (s.do === "move_section") {
+          if (!from.sections.includes(s.section)) return bad(s.from + " has no section called " + quote(s.section || "") + ".");
+          if (to.sections.includes(s.section)) return bad(s.to + " already has a section called " + quote(s.section) + ".");
+          from.sections = from.sections.filter((x) => x !== s.section);
+          to.sections.push(s.section);
+        } else {
+          if (!String(s.text || "").trim()) return bad("It doesn't say which text to move. Quote the lines exactly as they are in " + s.from + ".");
+          if (!s.section) return bad("It doesn't say which section of " + s.to + " the text goes in.");
+          if (!to.sections.includes(s.section)) to.sections.push(s.section);
+        }
+      } else if (s.do === "rename_file") {
+        const from = files[s.from];
+        if (!from) return bad("The knowledge base has no file called " + (s.from || "(none)") + ".");
+        if (!FILE_RE.test(s.to || "")) return bad("A file name is lowercase letters, digits and hyphens and ends in .md.");
+        if (files[s.to]) return bad("The knowledge base already has a file called " + s.to + ".");
+        if (isInternal(from.audience) && !/^internal\//.test(s.to)) return bad("It would take the internal file " + s.from + " out of internal/.");
+        delete files[s.from];
+        files[s.to] = Object.assign(from, /^internal\//.test(s.to) ? { audience: "internal" } : {});
+      } else if (s.do === "rename_section") {
+        const f = files[s.file];
+        if (!f) return bad("The knowledge base has no file called " + (s.file || "(none)") + ".");
+        if (!f.sections.includes(s.section)) return bad(s.file + " has no section called " + quote(s.section || "") + ".");
+        if (!s.to) return bad("It doesn't give the section's new name.");
+        if (f.sections.includes(s.to)) return bad(s.file + " already has a section called " + quote(s.to) + ".");
+        f.sections = f.sections.map((x) => (x === s.section ? s.to : x));
+      } else if (s.do === "delete_file") {
+        const f = files[s.file];
+        if (!f) return bad("The knowledge base has no file called " + (s.file || "(none)") + ".");
+        if (f.sections.length) return bad(s.file + " still has sections (" + f.sections.join(", ") + "). Move them out in earlier steps first.");
+        delete files[s.file];
+      } else bad("Claude used a kind of step this page doesn't know.");
+    });
+    return out;
+  }
+  function planLines(plan) {
+    return (plan && Array.isArray(plan.steps) ? plan.steps : []).map((s) => {
+      if (s.do === "create_file") return "Create the file " + s.file + " (" + (isInternal(s.audience) ? "internal" : "customer-facing") + "). It holds: " + stop(s.holds) + (s.read_when ? " Read when: " + stop(s.read_when) : "");
+      if (s.do === "move_section") return "Move the whole section " + quote(s.section) + " from " + s.from + " to " + s.to + ", unchanged.";
+      if (s.do === "move_text") return "Move this text from " + s.from + " to " + quote(s.section) + " in " + s.to + ": " + s.text;
+      if (s.do === "rename_file") return "Rename the file " + s.from + " to " + s.to + ".";
+      if (s.do === "rename_section") return "Rename the section " + quote(s.section) + " in " + s.file + " to " + quote(s.to) + ".";
+      if (s.do === "delete_file") return "Delete the file " + s.file + ", which is empty by then.";
+      return "Unknown step.";
+    });
+  }
+  function normalizePlan(out) {
+    const str = (v) => (v == null ? "" : String(v).trim());
+    const steps = (Array.isArray(out.steps) ? out.steps : []).filter((s) => s && typeof s === "object").map((s) => {
+      const d = str(s.do);
+      if (d === "create_file") return { do: d, file: cleanPath(s.file), title: str(s.title), holds: str(s.holds), read_when: str(s.read_when), audience: /^internal\//.test(cleanPath(s.file)) || isInternal(s.audience) ? "internal" : "customer-facing" };
+      if (d === "move_section") return { do: d, from: cleanPath(s.from), section: str(s.section).replace(/^#+\s*/, ""), to: cleanPath(s.to) };
+      if (d === "move_text") return { do: d, from: cleanPath(s.from), text: str(s.text), to: cleanPath(s.to), section: str(s.section).replace(/^#+\s*/, "") };
+      if (d === "rename_file") return { do: d, from: cleanPath(s.from), to: cleanPath(s.to) };
+      if (d === "rename_section") return { do: d, file: cleanPath(s.file), section: str(s.section).replace(/^#+\s*/, ""), to: str(s.to).replace(/^#+\s*/, "") };
+      if (d === "delete_file") return { do: d, file: cleanPath(s.file) };
+      return { do: d || "unknown" };
+    });
+    return { steps };
+  }
+  function planProblems(plan) {
+    const out = runPlan(kbFiles(), plan);
+    const texts = [...planLines(plan), ...(plan.steps || []).map((s) => s.title || "")];
+    const banned = [...new Set(texts.flatMap(bannedIn))];
+    if (banned.length) out.push("The plan contains banned text (" + banned.join(" ") + ").");
+    return out;
+  }
+  function planWarnings(plan, asked) {
+    const out = [];
+    const quoted = (asked || []).join("\n");
+    for (const s of plan.steps || []) if (s.do === "move_text" && !quoted.includes(s.text)) out.push("The text to move has to match " + s.from + " exactly, or the change fails when it's written in. Copy it from the file and paste it into your request.");
+    return [...new Set(out)];
+  }
+  function structurePrompt(ask, u) {
+    const parts = [
+      "You plan a change to the file structure of " + COMPANY + "'s knowledge base, a set of Markdown files that Claude reads whenever the " + COMPANY + " team writes about the company, its products and its clients. An editor asked for the change below. Turn it into the shortest list of steps that does what they ask. A separate task carries the steps out later, in order, and it does exactly what the steps say.",
+      "",
+      "The knowledge base files, each with its sections:",
+      kbText(kbFiles()),
+      "",
+      "The steps you may use:",
+      "- { \"do\": \"create_file\", \"file\", \"title\", \"holds\", \"read_when\", \"audience\" }: a new, empty file. file is its path: lowercase letters, digits and hyphens, ending in .md, under internal/ if it is internal. title is its heading. holds is one line on what facts the file holds, written like the Holds lines above, because every new fact is routed by it. read_when says when Claude should read the file. audience is internal or customer-facing.",
+      "- { \"do\": \"move_section\", \"from\", \"section\", \"to\" }: moves one whole section, unchanged, from one file to another. section is the section's name exactly as listed above.",
+      "- { \"do\": \"move_text\", \"from\", \"text\", \"to\", \"section\" }: moves some lines out of a file into a section of another file, or of the same file. You cannot see inside the files, so use it only when the editor quoted the lines, and copy them into text character for character. section is an existing section of the target file, or a new name.",
+      "- { \"do\": \"rename_file\", \"from\", \"to\" }",
+      "- { \"do\": \"rename_section\", \"file\", \"section\", \"to\" }",
+      "- { \"do\": \"delete_file\", \"file\" }: only for a file whose every section was moved out by earlier steps.",
+      "",
+      "Rules:",
+      "- Use file and section names exactly as listed above. A file created in an earlier step can be used in later steps.",
+      "- Never move anything from an internal file into a customer-facing one, and never rename an internal file out of internal/. Prospect and partner names only go in files under internal/.",
+      "- Do not invent facts, and do not write knowledge yourself. The steps only create, move and rename.",
+      (rules().banned_text || []).length ? "- title, holds and read_when must never contain any of these characters or strings: " + JSON.stringify(rules().banned_text) + "." : null,
+      "- If the editor wants lines moved but did not quote them, do not guess: set drop to true and ask in note for the exact lines.",
+      "- If the request is not a change to files or sections, or cannot be done with these steps, set drop to true and say why in note.",
+    ];
+    if (u.plan) parts.push("", "Your earlier plan, after the editor said " + JSON.stringify((u.asked || []).join(" / ")) + ":", JSON.stringify(u.plan, null, 2), "Start from your earlier plan.");
+    parts.push("", "The editor's request:", ask, "",
+      "Reply with only a JSON object with exactly these keys: steps (the list), title (one plain line naming the change, for example \"Create partners.md and move the Partners section into it\"), why (one line on what this improves), drop (true or false), note (one short sentence for the editor).");
+    return parts.filter((x) => x != null).join("\n");
+  }
+  async function draftPlan(u) {
+    let ask = (u.context || "").trim();
+    const problems = u.plan ? planProblems(u.plan) : [];
+    const auto = !ask && problems.length > 0;
+    if (auto) ask = "Fix these problems and keep everything else: " + problems.join(" ");
+    if (!ask) { u.error = "Say what should change first."; render(); return focusLater("structure-ask"); }
+    if (!state.sample) { u.error = sampleError({ code: "not_granted" }); return render(); }
+    const ctrl = new AbortController();
+    Object.assign(u, { error: "", thinking: true, ctrl });
+    render();
+    try {
+      const out = await state.sample.json(structurePrompt(ask, u), { signal: ctrl.signal, modelTier: "default", cache: false });
+      if (state.ui._structure !== u) return;
+      if (!out || typeof out !== "object" || Array.isArray(out)) throw { code: "invalid_json" };
+      if (out.drop === true) {
+        u.error = "Claude can't plan this" + (out.note ? ": " + String(out.note) : ".");
+      } else {
+        u.plan = normalizePlan(out);
+        u.title = String(out.title || "Change the file structure").trim();
+        u.why = String(out.why || "").trim();
+        u.note = out.note ? String(out.note) : "";
+        if (!auto) (u.asked = u.asked || []).push(ask);
+        u.context = "";
+      }
+    } catch (e) {
+      if (state.ui._structure !== u) return;
+      if (!(e && e.code === "cancelled")) u.error = sampleError(e);
+    }
+    u.thinking = false; u.ctrl = null;
+    render();
+  }
+  function structureCard() {
+    const u = ui("_structure");
+    const thinking = !!u.thinking, busy = thinking || !!u.busy;
+    const plan = u.plan;
+    const problems = plan && !thinking ? planProblems(plan) : [];
+    const warnings = plan && !thinking ? planWarnings(plan, u.asked) : [];
+    const ready = !!plan && !thinking && !problems.length;
+    const ta = h("textarea", { id: "structure-ask", disabled: thinking || !state.sample, "aria-label": "What should change in the file structure",
+      placeholder: plan ? "For example: make the new file internal." : "For example: create a file for partner information, and move the Partners section of the products file into it.",
+      oninput: (e) => (u.context = e.target.value) });
+    ta.value = u.context || "";
+    const approve = () => {
+      const d = new Date();
+      const id = "p-" + d.toISOString().slice(0, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0");
+      save("proposals/" + id, "_structure", { status: "approved", title: u.title || "Change the file structure", file: "", section: "", change: "restructure", position: "", current_text: "",
+        proposed_text: planLines(plan).map((s, i) => (i + 1) + ". " + s).join("\n"), plan, audience: "internal", confidence: "high", why: u.why || "", evidence: (u.asked || []).join(" ").slice(0, 300),
+        source: { kind: "suggestion", name: "Control panel", title: "Asked on the Files tab" }, suggested_by: state.me, created_at: now(), reviewer: state.me, reviewed_at: now() },
+        "Approved. The files change at the next write-in.", true);
+    };
+    return h("div", { class: "card" }, h("h3", null, "Change the file structure"),
+      h("label", { class: "field", for: "structure-ask" }, plan ? "Anything else to change in the plan?" : "What should change?",
+        h("small", null, plan ? "Approve the plan below, or tell Claude what to change." : "Create a file, move a whole section to another file, move lines you quote, rename a file or a section, or delete a file once it is empty. Say it in your own words. Claude turns it into a plan, you check it and approve, and the files change at the next write-in.")),
+      ta,
+      !state.sample ? h("p", { class: "status" }, "This needs the page to be allowed to ask Claude for you. Open the page in Claude and allow it when asked.") : null,
+      thinking ? h("p", { class: "thinking", role: "status" }, "Claude is planning the change\u2026") : null,
+      plan && !thinking ? h("div", { class: "changes", id: "structure-plan" }, h("span", { class: "lbl" }, "Plan"), h("p", { class: "why" }, u.title),
+        h("ol", { class: "steps" }, ...planLines(plan).map((s) => h("li", null, s))), u.why ? h("p", { class: "status" }, u.why) : null) : null,
+      u.note && !thinking ? h("p", { class: "status" }, "Claude: " + u.note) : null,
+      ...warnings.map((w) => h("p", { class: "warn" }, w)),
+      ...problems.map((x) => h("p", { class: "error" }, x)),
+      problems.length ? h("p", { class: "hint" }, "Press Draft again and Claude fixes this, or tell it what to change.") : null,
+      h("div", { class: "actions" },
+        ready ? h("button", { class: "btn primary", disabled: busy, onclick: approve }, "Approve this plan") : null,
+        h("button", { class: "btn" + (ready ? "" : " primary"), disabled: busy || !state.sample, onclick: () => draftPlan(u) }, plan ? "Draft again" : "Draft the plan"),
+        thinking ? h("button", { class: "btn quiet", onclick: () => { if (u.ctrl) u.ctrl.abort(); } }, "Stop") : null,
+        plan && !thinking ? h("button", { class: "btn quiet", disabled: busy, onclick: () => { delete state.ui._structure; render(); } }, "Cancel") : null),
+      u.error ? h("p", { class: "error" }, u.error) : null);
+  }
+  function filesView() {
+    const files = kbFiles();
+    const repo = state.settings && safeUrl(state.settings.repo_url);
+    const out = [h("p", { class: "note" }, "These are the files of the knowledge base and the sections in each. New facts are routed to a file by what it holds." + (state.canEdit ? " To put a proposed change into a new file, use Revise with Claude on its card under Review." : ""))];
+    if (!kbKnown()) out.push(h("div", { class: "empty" }, h("strong", null, "No list of files yet"), "It appears here after the next write-in."));
+    for (const [f, d] of Object.entries(files)) {
+      const link = repo && !d.pending ? repo.replace(/\/$/, "") + "/blob/main/skills/" + SLUG + "-knowledge/references/" + f : null;
+      out.push(h("article", { class: "card", "data-file": f },
+        h("div", { class: "meta" }, d.audience ? h("span", { class: "pill " + (isInternal(d.audience) ? "internal" : "public") }, isInternal(d.audience) ? "Internal" : "Customer-facing") : null,
+          d.pending ? h("span", { class: "pill plain" }, "Created at the next write-in") : null),
+        h("h3", null, link ? h("a", { href: link, target: "_blank", rel: "noopener" }, f) : f),
+        d.holds ? h("p", { class: "why" }, d.holds) : null,
+        h("p", { class: "where" }, d.sections.length ? d.sections.join("  \u00b7  ") : "No sections yet")));
+    }
+    if (state.canEdit && kbKnown()) out.push(structureCard());
+    return out;
+  }
+
   const kbKnown = () => !!(state.kb && state.kb.files && Object.keys(state.kb.files).length);
   function isNewSection(v) {
     const f = kbFiles()[v.file];
@@ -469,6 +704,7 @@
       "",
       "Rules for your answer:",
       "- file is one of the files above, exactly as written. section is one of that file's sections, exactly as written, or a new section name only if none fits; a new section is added at the end of the file.",
+      split ? null : "- Only if the reviewer asks for a new file: set file to the new file's path (lowercase letters, digits and hyphens, ending in .md, under internal/ if it is internal), make change add, make section the name of the first section of that file, and set new_file to an object with title (the file's heading), holds (one line on what facts the file holds, written like the Holds lines above, because every new fact is routed by it) and read_when (when Claude should read the file). In every other case new_file is null.",
       split ? "- This item is a plan to split a file. Keep change as split and put the revised plan in text."
         : "- change is add, edit or remove. add needs no current_text. edit replaces current_text and remove deletes it, so current_text must be text that is already in the file, character for character. You cannot see the files, so use edit or remove only with the current text given below or a line the reviewer quoted. If the item moves to another file or section, make it an add unless the reviewer quoted the line it replaces.",
       "- position is \"top\" only where the newest entry goes first, such as a release log; otherwise \"\".",
@@ -487,7 +723,7 @@
     ];
     if (u.rev) parts.push("", "Your earlier revision, after the reviewer said " + JSON.stringify((u.asked || []).join(" / ")) + ":", JSON.stringify(u.rev, null, 2), "Start from your earlier revision, not from the item as proposed.");
     parts.push("", "Reviewer's context:", ask, "",
-      "Reply with only a JSON object with exactly these keys: title, file, section, change, position, current_text, text, audience, confidence, why, drop (true or false), note (one short sentence for the reviewer on what you changed and why).");
+      "Reply with only a JSON object with exactly these keys: title, file, section, change, position, current_text, text, audience, confidence, why, new_file, drop (true or false), note (one short sentence for the reviewer on what you changed and why).");
     return parts.filter((x) => x != null).join("\n");
   }
 
@@ -495,15 +731,22 @@
     const str = (v, d) => (v == null ? d : String(v));
     const pick = (v, ok, d) => (ok.includes(v) ? v : d);
     const change = base.change === "split" ? "split" : pick(out.change, ["add", "edit", "remove"], base.change);
+    const file = cleanPath(str(out.file, base.file));
+    const audience = /^internal\//.test(file) ? "internal" : pick(out.audience, ["internal", "customer-facing"], base.audience);
+    // A new file only counts when the knowledge base has no file of that name yet.
+    const nf = out.new_file !== undefined ? out.new_file : base.new_file;
+    const new_file = nf && typeof nf === "object" && change !== "split" && !(kbKnown() && kbFiles()[file])
+      ? { title: str(nf.title, "").trim(), holds: str(nf.holds, "").trim(), read_when: str(nf.read_when, "").trim(), audience } : null;
     return {
+      new_file,
       title: str(out.title, base.title).trim() || base.title,
-      file: str(out.file, base.file).trim().replace(/^\/?(skills\/[^/]+\/)?references\//, ""),
+      file,
       section: str(out.section, base.section).trim().replace(/^#+\s*/, ""),
       change,
       position: out.position == null ? base.position || "" : out.position === "top" ? "top" : "",
       current_text: change === "add" || change === "split" ? "" : str(out.current_text, base.current_text).trim(),
       text: change === "remove" ? "" : str(out.text, base.text).trim(),
-      audience: pick(out.audience, ["internal", "customer-facing"], base.audience),
+      audience,
       confidence: pick(out.confidence, ["low", "medium", "high"], base.confidence),
       why: str(out.why, base.why).trim(),
     };
@@ -513,7 +756,9 @@
     const out = [];
     const files = kbFiles();
     if (!r.file) out.push("Claude didn't say which file this goes in.");
-    else if (kbKnown() && !files[r.file]) out.push("The knowledge base has no file called " + r.file + ".");
+    else if (r.new_file) out.push(...newFileProblems(r.file, r.new_file, files));
+    else if (kbKnown() && !files[r.file]) out.push("The knowledge base has no file called " + r.file + ". Ask Claude for a new file if that is what you want.");
+    if (r.new_file && r.change !== "add") out.push("A change that goes into a new file has to add text.");
     if (!r.section && r.change !== "split") out.push("Claude didn't say which section this goes in.");
     if ((r.change === "edit" || r.change === "remove") && !r.current_text) out.push("An edit or a removal needs the current text it replaces.");
     if (r.change !== "remove" && !r.text) out.push("The revised text is empty.");
@@ -528,6 +773,7 @@
     if (r.current_text && r.current_text !== (p.current_text || "").trim() && !quoted.includes(r.current_text))
       out.push("Claude changed the text this replaces. It has to match the file exactly, or the change fails when it's written in.");
     if (isNewSection(r)) out.push("This adds a new section, " + r.section + ", at the end of " + r.file + ".");
+    if (r.new_file) out.push("This creates a new file, " + r.file + ", at the next write-in.");
     return out;
   }
   const revisionReady = (p, u) => !!(u.rev && !u.thinking && !revisionProblems(p, u.rev).length);
@@ -1207,7 +1453,7 @@
     let out;
     if (state.unavailable) out = [h("div", { class: "empty" }, h("strong", null, "Open this page in Claude"), "The control panel loads only inside Claude, signed in to an account it is shared with.")];
     else if (!state.loaded) out = [h("div", { class: "empty" }, h("strong", null, "Loading"), "The control panel appears as soon as the page connects.")];
-    else out = { review: reviewView, suggest: suggestView, sources: sourcesView, rules: rulesView, activity: activityView, install: installView }[state.view]();
+    else out = { review: reviewView, suggest: suggestView, files: filesView, sources: sourcesView, rules: rulesView, activity: activityView, install: installView }[state.view]();
     document.getElementById("main").replaceChildren(...out.flat().filter(Boolean));
     if (focusId) {
       const el = document.getElementById(focusId);

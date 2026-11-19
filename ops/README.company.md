@@ -38,6 +38,7 @@ Then turn on auto-update for the `__SLUG__` marketplace in `/plugin`, under Mark
 ## Changing things
 
 - **A fact:** suggest it on the control panel. It is proposed, reviewed and written in like any other change. Admins can also edit a knowledge file directly and push; run `python3 ops/check_kb.py` first.
+- **The file structure** (a new file, moving a section, renaming): on the control panel's Files tab. It is carried out at the next write-in.
 - **Sources, rules, schedule:** on the control panel, not in files.
 - **A new kind of source:** add an adapter in `ops/sources/` modelled on the existing ones, then add the source on the control panel.
 - **The control panel page:** edit `review/index.html`, commit, then open this repository in Claude and say "Republish the control panel". The published page does not follow the repository by itself.

@@ -37,7 +37,7 @@ You run on a schedule with nobody watching. Read what is new in each enabled sou
 
 For each candidate fact:
 
-1. **Route it.** Pick the INDEX row whose **Holds** fits. If none fits, drop it.
+1. **Route it.** Pick the INDEX row whose **Holds** fits. If none fits, drop it, and count it in the run summary as "no file fits" with a few words on what it was about, so an editor can decide whether the knowledge base needs a new file. You never propose a new file yourself: editors create files and move sections from the control panel.
 2. **Read the target file** (once per run) and the `##` section it belongs in.
 3. **Drop it if** the file already says it (same meaning, any wording), an open proposal already covers it, it falls under any `never_record` rule, or the target file's own rules exclude it. Names of prospects, deal details and anything said about a specific client go only to files marked internal.
 4. **Make the smallest change that records it:**
@@ -79,7 +79,7 @@ Document id: `p-<YYYYMMDD>-<6 lowercase letters or digits>`.
 | `title` | One plain-English line a non-technical reviewer understands, e.g. "Add Acme Bank as a client using the Campaigns product" |
 | `file` | Path relative to `references/`, exactly as in INDEX.md, e.g. `internal/clients.md` |
 | `section` | The `##` heading it goes under, text only |
-| `change` | `add`, `edit` or `remove` (apply may also write `split`) |
+| `change` | `add`, `edit` or `remove`. The control panel and apply may also write `split` and `restructure`, and the control panel may add `new_file` to an `add`. You never write those. |
 | `position` | Optional, `top` for newest-first files |
 | `current_text` | Exact existing text being replaced or removed; `""` for `add` |
 | `proposed_text` | The new text, ready to paste; `""` for `remove` |

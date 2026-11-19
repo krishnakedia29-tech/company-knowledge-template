@@ -40,6 +40,7 @@ People can also start a change themselves. Anyone the page is shared with as a C
 |---|---|
 | **Review** | The queue. **Pending** holds proposals waiting for a decision, **Approved** holds the ones waiting to be written in, **History** holds applied, rejected and failed ones. A Source filter narrows any of the three to one source. |
 | **Suggest a change** | A form for a correction and where it comes from, plus the recent suggestions and what became of them. |
+| **Files** | Every knowledge file, who may see it, what it holds and its sections. Editors can change the structure here: create a file, move a section, rename, delete. |
 | **Sources** | The places Claude reads. Add one, edit what to look for and what never to record, turn it on or off, check its connector, ask for a catch-up or a resync. |
 | **Rules** | Rules for every source: what is never recorded, text that must never appear, how many changes one run may propose, and the file size limit. |
 | **Activity** | When the sources are checked and when approved changes are written in, with buttons to change the first and to ask for a check now. Below that, the recent runs and what each did. |
@@ -49,10 +50,37 @@ On a pending proposal an editor can:
 
 - **Approve** it as it is.
 - **Revise with Claude.** Tell Claude in your own words what is wrong ("this is a client, not a prospect", "keep it internal"). Claude revisits the whole proposal, not only the wording: which file and section it goes in, whether it adds, replaces or removes a line, who may see it, its title and its confidence. The page shows what changed next to the first version, and you approve the result or ask again. It runs on your own Claude account and asks your permission the first time. The page blocks approval if the revision points at a file that does not exist, has no section, has empty text, contains banned text, or marks an internal file as customer-facing.
+- **Put it in a new file.** If the right file does not exist, say so in Revise with Claude ("this belongs in a new file for partner information"). Claude names the file, says what it holds, and the card shows that the file will be created. It is created when the change is written in.
 - **Edit the text myself**, then approve.
 - **Reject**, with an optional reason. A rejected fact is not proposed again unless the source changes.
 
 **Approve all** and **Reject all** act on every card in view, and respect whatever is open on a card. On the Approved tab, **Move back to pending** undoes an approval that has not been written in yet, and restores the first version if Claude had revised it.
+
+## Changing the file structure
+
+The files are not fixed. When information sits in the wrong place, or there is no right place for it yet, an editor changes the structure from the control panel. There are two ways in:
+
+- **A proposal that needs a new file.** On its card under Review, use Revise with Claude and ask for a new file. That one change then creates the file and puts its text there.
+- **Anything else.** On the **Files** tab, describe the change in your own words under "Change the file structure". Claude turns it into a plan of steps, the page checks the plan against the real files, and you approve it. It then waits on the Approved tab like any other change and is carried out at the next write-in.
+
+A plan can:
+
+| Step | What happens |
+|---|---|
+| Create a file | A new, empty file with a title, a line on what it holds, and who may see it |
+| Move a section | A whole section goes from one file to another, word for word |
+| Move text | Lines you quote exactly go from one place to another. Claude on the page cannot see inside the files, so copy the lines from the file (file names on the Files tab link to GitHub) and paste them into your request |
+| Rename a file or a section | The name changes, and everything that mentions it is repointed |
+| Delete a file | Only once every section has been moved out of it |
+
+What keeps this safe:
+
+- **It never writes knowledge.** A structure change only creates, moves and renames. Facts still arrive through proposals.
+- **Internal stays internal.** A plan that would move internal content into a customer-facing file is refused, on the page and again by the apply task.
+- **All or nothing.** If any step cannot be done exactly as written, for example because quoted text no longer matches, nothing in that plan is applied and the card says which step failed.
+- **Everything else follows.** The apply task updates `INDEX.md`, fixes mentions of the old names, and repoints proposals that were waiting on a section that moved.
+
+What a file **holds** matters more than its name. The ingest task routes every new fact by that line, so a new file starts receiving proposals as soon as it exists. When ingest finds a fact that fits no file, it drops it and says so in the run summary on the Activity tab, which is the signal that a new file may be needed.
 
 ## Who can do what
 
@@ -60,7 +88,7 @@ The page is shared from its Share menu, per person.
 
 | Shared as | Can |
 |---|---|
-| Editor | Approve, revise and reject proposals. Manage sources, rules and the schedule. Ask for a check or a write-in now. |
+| Editor | Approve, revise and reject proposals. Change the file structure. Manage sources, rules and the schedule. Ask for a check or a write-in now. |
 | Contributor | Suggest changes. Read everything. |
 | Viewer | Read everything. |
 
@@ -113,7 +141,7 @@ To change the page, edit `review/index.html` in the repository, commit, then ope
 
 | Collection | Holds | Written by |
 |---|---|---|
-| `proposals` | One document per proposed change: `status` (pending, approved, applied, rejected, failed), `title`, `file`, `section`, `change` (add, edit, remove, split), `current_text`, `proposed_text`, `audience`, `confidence`, `why`, `evidence`, `source`. Reviewing adds `reviewer`, `reviewed_at`, `final_text`, `reject_reason`. A revision with Claude also keeps the first version in `original`. Applying adds `applied_at` and `commit_url`, or `failure`. | Ingest creates, editors decide, apply records the outcome |
+| `proposals` | One document per proposed change: `status` (pending, approved, applied, rejected, failed), `title`, `file`, `section`, `change` (add, edit, remove, split), `current_text`, `proposed_text`, `audience`, `confidence`, `why`, `evidence`, `source`. Reviewing adds `reviewer`, `reviewed_at`, `final_text`, `reject_reason`. A revision with Claude also keeps the first version in `original`, and may add `new_file` when the change creates its file. A structure change has `change: restructure` and its steps in `plan`. Applying adds `applied_at` and `commit_url`, or `failure`. | Ingest creates, editors decide, apply records the outcome |
 | `suggestions` | Corrections typed on the page or sent by Claude: `text`, `source`, `status` (new, converted, dismissed) | Contributors and editors |
 | `sources` | One document per source: `name`, `type`, `enabled`, `guidelines`, `never_record`, `settings`, and the progress of a catch-up (`backfill`) or resync (`resync`) | Editors. The ingest task writes only the progress |
 | `config/settings` | `rules`, `schedule` and `repo_url` | Editors |
@@ -142,6 +170,7 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 | What you see | What is going on | What to do |
 |---|---|---|
 | An approved change is not in the knowledge base yet | It waits on the Approved tab until the next write-in | Look at the card on the Approved tab for when that is. If **Write in now** is offered, press it. |
+| Information is in the wrong file, or there is no file for it | The structure needs to change | Files tab, "Change the file structure". For a pending proposal, Revise with Claude and ask for a new file |
 | A change shows "Couldn't be written" | The line it replaces changed after it was proposed, or a check failed. The reason is on the card | Suggest it again if it still applies |
 | No new proposals for a while | The sources had nothing new, a source is off, the schedule is paused, or a connector of the task's owner needs reconnecting | Activity tab for the last check and its summary, Sources tab for each source's last read |
 | A check, catch-up or resync you asked for has not started | Requests are picked up when the task next wakes | Wait for the next wake. The Activity tab says when the task wakes. |
