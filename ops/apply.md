@@ -7,15 +7,21 @@ You run on a schedule with nobody watching. Write every proposal that a person a
 - `kb.yaml`: `slug` and `review_page` (the control panel URL).
 - Knowledge files: `skills/<slug>-knowledge/references/`, routed by `INDEX.md`.
 - The control panel database, through the **ArtifactData** tool with `url` = `review_page`:
-  - `config/settings`: `rules` (banned text, file budget).
+  - `config/settings`: `rules` (banned text, file budget) and `schedule` (`apply_every` and `apply_now_requested_at`, used in step 0).
+  - `meta/apply`: `{ last_run }`, when you last wrote changes in. `meta/kb`: the map of the knowledge base (step 7).
   - `proposals`: the schema is in `ops/ingest.md`. The page adds `reviewer` (user id), `reviewed_at`, `final_text` (set when the reviewer edited the text before approving), and `reject_reason`.
   - `suggestions`, `runs`.
 - `ops/check_kb.py`: the checks every commit must pass.
 
 ## Steps
 
+0. **Is a write-in due?** Get `config/settings` and `meta/apply` (it may not exist yet).
+   - If `settings.schedule.apply_every` is not set, approved changes are written at every wake: go to step 1.
+   - Otherwise approved changes are batched. You wake up every hour, but write only when that schedule says so or an editor pressed Write in now on the control panel. Write `{"schedule": <settings.schedule>, "last_run": <meta/apply.last_run or null>}` to a temporary JSON file and run `python3 ops/due.py --task apply < that-file`.
+   - If it prints `not due`, stop at once: reply with its line, and write nothing.
+   - If it prints `due`, set `meta/apply` to `{ "last_run": <now, as an ISO timestamp in UTC> }` before anything else, pinning `if_version` if the document exists, and remember the value it had. This marks the schedule slot or the request as answered, so the next wake does not repeat it. Then carry on, and mention its reason in the run summary when it says someone asked.
 1. Query `proposals` where `status` is `approved`, ordered by `reviewed_at`. Also query `suggestions` where `status` is `new`.
-   - If there are suggestions, convert them as described in "Converting suggestions" in `ops/ingest.md`, so a colleague's correction reaches the page within the hour.
+   - If there are suggestions, convert them as described in "Converting suggestions" in `ops/ingest.md`, so a colleague's correction reaches the page without waiting for the next check of the sources.
    - If there are no approved proposals, stop here: reply "Nothing to apply." Write no `runs` document unless you converted suggestions.
 2. Make sure you are on `main` and up to date: `git checkout main && git pull --ff-only`.
 3. Read `config/settings` and write its `rules` to a temporary JSON file, for example `/tmp/kb-rules.json`.
@@ -31,7 +37,7 @@ You run on a schedule with nobody watching. Write every proposal that a person a
 5. If at least one proposal went in:
    - `git add -A skills && git commit` with the subject `Knowledge: apply <n> approved change(s)` and one body line per proposal: `<id> <title> (approved by <reviewer name>)`.
    - `git push origin HEAD:main`. Push to `main` itself, not to a new branch.
-   - If the push fails, reset to `origin/main`, leave every proposal `approved` so the next run retries, write a failed `runs` document, and stop.
+   - If the push fails, reset to `origin/main`, leave every proposal `approved` so the next run retries, write a failed `runs` document, and stop. If you set `meta/apply.last_run` in step 0, set it back to the value it had (or `null`), so the next wake retries.
 6. Record the outcome with one ArtifactData `batch`, pinning each entry's `if_version` to the version you read:
    - Applied: `status: "applied"`, `applied_at`, `commit_url` (`https://github.com/<owner>/<repo>/commit/<sha>`, taken from `git remote get-url origin`).
    - Failed: `status: "failed"`, `failure`.

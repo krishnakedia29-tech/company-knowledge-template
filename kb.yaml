@@ -23,7 +23,11 @@ seed:
     # How often sources are read. Modes: hours (hours: 1-12), daily (at), weekly (day 0=Sunday, at), paused.
     # Editable on the control panel's Activity tab; the task wakes hourly and ops/due.py decides.
     ingest_every: { mode: daily, at: "03:00", tz: UTC }
+    # Shown to reviewers as when approved changes are written in.
     apply: Every hour
+    # Optional: batch the write-ins instead of writing at every hourly wake. Same shape as ingest_every;
+    # daily also takes days (0 = Sunday). Editors can then press "Write in now" on the control panel.
+    # apply_every: { mode: daily, at: "09:00", tz: UTC, days: [1, 2, 3, 4, 5] }
   # One entry per source; /kb-setup asks which to turn on. "type" picks ops/sources/<type>.md.
   sources: []
   #  - id: crm-clients

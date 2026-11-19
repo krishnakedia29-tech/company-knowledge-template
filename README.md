@@ -46,7 +46,7 @@ Never run setup in this repository itself. It is the blank that copies are made 
 
 1. **Ingest** reads the CRM, calls, documents and web pages as often as the control panel says, and writes each candidate change as a proposal on the control panel.
 2. **People review.** An editor approves, revises with Claude, edits or rejects each proposal on the control panel.
-3. **Apply** writes approved proposals into the company's repo and commits to `main`.
+3. **Apply** writes approved proposals into the company's repo and commits to `main`. By default that happens within the hour. A company can batch it instead, for example on weekdays at 9:00, and editors then get a Write in now button for anything that can't wait.
 4. **Everyone's Claude** picks the change up through organization sync and plugin auto-update.
 
 - Ingest and apply are Claude scheduled tasks on the admin's account. They use your claude.ai connectors, so there are no API keys or servers to run.

@@ -186,7 +186,7 @@
   const COMPANY = "__COMPANY__", SLUG = "__SLUG__";
   const state = {
     db: null, user: null, mcp: null, sample: null, kb: null, me: null, canEdit: false, canWrite: null,
-    proposals: [], suggestions: [], sources: [], settings: null, runs: [], meta: null,
+    proposals: [], suggestions: [], sources: [], settings: null, runs: [], meta: null, applyMeta: null,
     connectors: null, names: {}, ui: {}, view: "review", filter: "pending", srcFilter: "all", loaded: false, unavailable: false,
   };
   const VIEWS = ["review", "suggest", "sources", "rules", "activity", "install"];
@@ -243,6 +243,10 @@
   const now = () => new Date().toISOString();
   const rules = () => (state.settings && state.settings.rules) || {};
   const schedule = () => (state.settings && state.settings.schedule) || {};
+  const lower = (s) => String(s).charAt(0).toLowerCase() + String(s).slice(1);
+  const later = (a, b) => new Date(a) > new Date(b);
+  // The ingest task wakes every hour unless setup recorded otherwise in schedule.ingest_wakes, for example "Daily at 9:30 IST".
+  const ingestSoon = () => (schedule().ingest_wakes ? "the next time the task wakes up (" + lower(schedule().ingest_wakes) + ")" : "within the hour");
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   function everyLabel(ev) {
     if (!ev || !ev.mode) return "Not set";
@@ -667,21 +671,29 @@
     return out;
   }
 
-  // The write-in task runs on its own schedule; this opens it so its owner can press Run now.
+  // Approved changes are written in by the apply task. When they are batched (schedule.apply_every is set), an editor
+  // can ask for a write-in now: the task wakes every hour and writes when it finds the request.
   function writeInCard(n) {
     const sc = schedule();
+    const u = ui("_writein");
     const url = safeUrl(sc.apply_url);
     const last = state.runs.find((r) => r.task === "apply");
-    const when = sc.apply ? sc.apply.charAt(0).toLowerCase() + sc.apply.slice(1) : "on its schedule";
+    const when = sc.apply ? lower(sc.apply) : "on its schedule";
+    const batched = !!sc.apply_every;
+    const lastRun = state.applyMeta && state.applyMeta.last_run;
+    const asked = batched && !!sc.apply_now_requested_at && (!lastRun || later(sc.apply_now_requested_at, lastRun));
     return h("div", { class: "card" },
       h("div", { class: "writein" },
         h("div", null,
           h("h3", null, n + " approved change" + (n === 1 ? "" : "s") + " waiting to be written in"),
           h("p", { class: "status" }, "The write-in task runs " + when + "." + (last ? " Last run " + fmtTime(last.started_at) + "." : ""))),
-        url ? h("a", { class: "btn primary", href: url, target: "_blank", rel: "noopener" }, "Write in now") : null),
-      h("p", { class: "hint" }, url
-        ? "Opens the write-in scheduled task. Press Run now there and every approved change lands in the knowledge base within a few minutes, then moves to History. Only the task's owner can run it."
-        : "The write-in task isn't linked yet, so changes wait for its next scheduled run."),
+        batched ? h("button", { class: "btn primary", id: "writein-now", disabled: !!u.busy || asked, onclick: () => save("config/settings", "_writein", { schedule: { apply_now_requested_at: now(), apply_now_requested_by: state.me } }, "Requested. Approved changes are written in within the hour.") }, "Write in now") : null),
+      asked ? h("p", { class: "ok" }, "A write-in was requested " + fmtTime(sc.apply_now_requested_at) + (sc.apply_now_requested_by ? " by " + nameOf(sc.apply_now_requested_by) : "") + ". It starts within the hour.") : null,
+      h("p", { class: "hint" }, batched
+        ? "Write in now asks the task to write every approved change the next time it wakes up, which it does every hour, without waiting for the schedule. The changes land in the knowledge base a few minutes after that, then move to History."
+        : "Every approved change is written into the knowledge base at the task's next run, then moves to History."),
+      url ? h("p", { class: "status" }, h("a", { href: url, target: "_blank", rel: "noopener" }, "Open the scheduled task"), ". Its owner can also press Run now there.") : null,
+      u.error ? h("p", { class: "error" }, u.error) : null,
       state.srcFilter !== "all" ? h("p", { class: "hint" }, "It writes every approved change, not only the ones from " + srcLabel(state.srcFilter, state.proposals.find((p) => srcKey(p) === state.srcFilter)) + ".") : null);
   }
 
@@ -771,7 +783,7 @@
       try {
         await state.db.collection("suggestions").add({ text: t, source: (s.source || "").trim(), status: "new", created_by: state.me, created_at: now() });
         state.ui._suggest = {};
-        toast("Sent. It shows up under Review within the hour.");
+        toast("Sent. It shows up under Review " + (schedule().apply_every ? "after the next run" : "within the hour") + ".");
       } catch (err) { s.busy = false; s.error = writeError(err); }
       render();
     } },
@@ -1101,7 +1113,7 @@
     const box = [h("h3", null, "Checks the sources"),
       h("p", null, everyLabel(ev)),
       h("p", { class: "status" }, lastRun ? "Last checked " + fmtTime(lastRun) + "." : "Not checked yet."),
-      pendingNow ? h("p", { class: "ok" }, "A check was requested " + fmtTime(sc.run_now_requested_at) + ". It runs within the hour.") : null];
+      pendingNow ? h("p", { class: "ok" }, "A check was requested " + fmtTime(sc.run_now_requested_at) + ". It runs " + ingestSoon() + ".") : null];
     if (state.canEdit && u.open) {
       const d = u.draft || (u.draft = { mode: ev.mode || "daily", hours: ev.hours || 6, at: ev.at || "03:00", day: ev.day == null ? 1 : ev.day, tz: ev.tz || Intl.DateTimeFormat().resolvedOptions().timeZone });
       const mode = h("select", { id: "sched-mode", onchange: (e) => { d.mode = e.target.value; render(); } },
@@ -1118,21 +1130,23 @@
         if (d.mode === "hours") next.hours = Number(d.hours) || 6;
         if (d.mode === "daily" || d.mode === "weekly") { if (!/^\d{2}:\d{2}$/.test(d.at || "")) { u.error = "Choose a time."; return render(); } next.at = d.at; }
         if (d.mode === "weekly") next.day = Number(d.day) || 0;
-        save("config/settings", "_sched", { schedule: { ingest_every: next } }, "Schedule saved. It takes effect within the hour.");
+        save("config/settings", "_sched", { schedule: { ingest_every: next } }, "Schedule saved. It takes effect " + ingestSoon() + ".");
       } }, ...parts, h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit", disabled: !!u.busy }, "Save schedule"), h("button", { class: "btn quiet", type: "button", onclick: () => { delete state.ui._sched; render(); } }, "Cancel"))));
     }
     if (state.canEdit) box.push(h("div", { class: "actions" },
       u.open ? null : h("button", { class: "btn", onclick: () => { u.open = true; render(); } }, "Change how often"),
-      h("button", { class: "btn quiet", disabled: !!u.busy || pendingNow, onclick: () => save("config/settings", "_sched", { schedule: { run_now_requested_at: now(), run_now_requested_by: state.me } }, "Requested. Sources are checked within the hour.") }, "Check sources now")));
+      h("button", { class: "btn quiet", disabled: !!u.busy || pendingNow, onclick: () => save("config/settings", "_sched", { schedule: { run_now_requested_at: now(), run_now_requested_by: state.me } }, "Requested. Sources are checked " + ingestSoon() + ".") }, "Check sources now")));
     if (u.error) box.push(h("p", { class: "error" }, u.error));
-    box.push(h("p", { class: "hint" }, "The task wakes up every hour and only reads the sources when this schedule says it's due, so a change here takes effect within the hour."), taskLink);
+    box.push(h("p", { class: "hint" }, sc.ingest_wakes
+      ? "The task wakes up " + lower(sc.ingest_wakes) + " and only reads the sources when this schedule says it's due. Sources can't be read more often than the task wakes up, and a change here takes effect at its next wake-up."
+      : "The task wakes up every hour and only reads the sources when this schedule says it's due, so a change here takes effect within the hour."), taskLink);
     return h("div", { class: "card" }, ...box);
   }
 
   function activityView() {
     const sc = schedule();
     const apply = h("div", { class: "card" }, h("h3", null, "Writes approved changes"), h("p", null, sc.apply || "Every hour"),
-      h("p", { class: "status" }, "Approved changes reach the knowledge base at the next run."),
+      h("p", { class: "status" }, "Approved changes reach the knowledge base at the next run." + (sc.apply_every ? " Editors can write them in sooner with Write in now on the Approved tab." : "")),
       safeUrl(sc.apply_url) ? h("p", { class: "status" }, h("a", { href: sc.apply_url, target: "_blank", rel: "noopener" }, "Open the scheduled task"), " for its run history or to pause it.") : null);
     const out = [h("div", { class: "grid2" }, ingestCard(sc), apply)];
     const runs = h("article", { class: "card" }, h("h3", null, "Recent runs"));
@@ -1184,6 +1198,7 @@
     for (const p of state.proposals) { if (p.reviewer) ids.add(p.reviewer); if (p.suggested_by) ids.add(p.suggested_by); }
     for (const s of state.suggestions) if (s.created_by) ids.add(s.created_by);
     for (const s of state.sources) if (s.resync && s.resync.requested_by) ids.add(s.resync.requested_by);
+    if (schedule().apply_now_requested_by) ids.add(schedule().apply_now_requested_by);
     if (state.user && ids.size) state.names = await state.user.profiles([...ids]);
     if (mine !== seq) return;
     document.getElementById("n-pending").textContent = state.proposals.filter((p) => p.status === "pending").length;
@@ -1238,6 +1253,7 @@
     db.doc("config/settings").onSnapshot((d) => { state.settings = d.exists ? d.data() : null; render(); }, onErr);
     db.doc("meta/ingest").onSnapshot((d) => { state.meta = d.exists ? d.data() : null; render(); }, onErr);
     db.doc("meta/kb").onSnapshot((d) => { state.kb = d.exists ? d.data() : null; render(); }, () => {});
+    db.doc("meta/apply").onSnapshot((d) => { state.applyMeta = d.exists ? d.data() : null; render(); }, () => {});
   }
   boot();
 })();

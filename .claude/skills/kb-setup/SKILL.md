@@ -10,7 +10,7 @@ This repository is a copy of the Company Knowledge template. Your job is to turn
 When you finish, the company has:
 - **This repo** as its knowledge base. It installs as a Claude plugin, and its main skill is `skills/<slug>-knowledge`.
 - **A control panel** (a claude.ai page) where people review changes with one click, manage sources, connectors and rules, see activity, and find install steps.
-- **Two scheduled tasks** on this person's Claude account: *ingest* proposes changes from the sources as often as the control panel says (daily by default), and *apply* (hourly) writes approved changes into this repo.
+- **Two scheduled tasks** on this person's Claude account: *ingest* proposes changes from the sources as often as the control panel says (daily by default), and *apply* writes approved changes into this repo (within the hour by default, or batched with a Write in now button for editors).
 
 ## 0. Where are we?
 
@@ -82,6 +82,7 @@ This also replaces `README.md`, which until now described the template, with the
 2. Replace `__REVIEW_URL__` with the page URL in `kb.yaml`, `README.md` and `skills/<slug>-knowledge/SKILL.md`.
 3. Seed the page's database with ArtifactData, in one `batch`:
    - `config/settings`: `{ rules: <kb.yaml seed.rules>, schedule: { ingest_every: <seed.schedule.ingest_every, with tz set to the person's time zone, e.g. Asia/Kolkata>, apply: <when the apply task really runs, in plain words; "Every hour" for the default in step 7>, ingest_url: "", apply_url: "" }, repo_url: "https://github.com/<owner>/<repo>" }`. Ask how often to read the sources (every few hours, daily at a time, weekly, or only on request) and their time zone, or use daily at 03:00 local.
+   - Ask whether approved changes should be written in within the hour (the default) or batched, for example on weekdays at 9:00. To batch, add `apply_every` to `schedule`, in the same shape as `ingest_every` (`daily` also takes `days`, with 0 for Sunday: `{ mode: "daily", at: "09:00", tz, days: [1, 2, 3, 4, 5] }`), and set `apply` to the same thing in plain words. The Approved tab then shows editors a Write in now button for anything that can't wait.
    - `meta/kb`: the map of the knowledge base that Revise with Claude reads to know which files and sections a change can go to. Build it from the files as they are now, exactly as step 7 of `ops/apply.md` describes: `{ files: { "<path under references/>": { holds, audience, sections, sample, format } }, routing, source, updated_at }`. The apply task refreshes it after every push, so seed it here only once.
    - `sources/<id>` per chosen source: `{ name, type, enabled: true, description, guidelines, never_record: [], settings, order }`. Use the defaults for the type: short plain-English description and guidelines that a non-technical colleague understands.
    - `meta/ingest`: `{ cursors: {}, last_ids: {}, stats: {}, last_run: null }`
@@ -98,17 +99,20 @@ Push to `main` itself; browser sessions otherwise default to a `claude/` branch.
 
 ## 7. Create the scheduled tasks
 
-Use the RemoteTrigger tool (load the `schedule` skill for the request shape). Attach the connectors the enabled sources need to ingest, and none to apply. Both wake every hour: how often sources are actually read is set on the control panel (Activity tab) and checked by `ops/due.py`, so nobody has to edit the task to change it.
+Use the RemoteTrigger tool (load the `schedule` skill for the request shape). Attach the connectors the enabled sources need to ingest, and none to apply. Both wake every hour and `ops/due.py` decides whether there is work to do, so nobody has to edit a task to change a schedule: how often sources are read is set on the control panel (Activity tab), and write-ins are batched only if `schedule.apply_every` is set. A wake with nothing due ends in a few seconds.
 
 | Task | When | Model | Allowed tools | Prompt |
 |---|---|---|---|---|
 | `<Company> knowledge: ingest` | hourly at :30 (`30 * * * *`); it reads the sources only when the control panel's schedule says so | Sonnet | Bash, Read, Glob, Grep, ArtifactData, ToolSearch, WebFetch | `Follow ops/ingest.md in this repository exactly. Do not edit, commit or push any files. Your only writes are to the control panel database named in kb.yaml.` |
-| `<Company> knowledge: apply` | hourly at :00 (`0 * * * *`) | Opus | Bash, Read, Write, Edit, Glob, Grep, ArtifactData, ToolSearch | `Follow ops/apply.md in this repository exactly. Commit and push to the main branch itself, not to a new branch. If there is nothing approved and no new suggestion, stop immediately.` |
+| `<Company> knowledge: apply` | hourly at :00 (`0 * * * *`); with `schedule.apply_every` set it writes only when that says so or an editor presses Write in now | Opus | Bash, Read, Write, Edit, Glob, Grep, ArtifactData, ToolSearch | `Follow ops/apply.md in this repository exactly. Commit and push to the main branch itself, not to a new branch. If there is nothing approved and no new suggestion, stop immediately.` |
 
 - New tasks get every connector on the account by default. Check the create result: ingest should list only the connectors its sources need, and apply none. If apply lists any, send an update with `clear_mcp_connections: true`, because apply handles text that came from outside and should have no tools beyond the repo and the page.
 - Save both request bodies as `ops/routines.json`, commit and push.
 - Write each task's link (`https://claude.ai/code/routines/<id>`) into `config/settings.schedule.ingest_url` and `apply_url`, so the Activity tab can open them and the Approved tab's "Write in now" card can link to the apply task.
-- `config/settings.schedule.apply` is shown to reviewers as when approved changes get written in. If the apply task was created with anything other than the hourly schedule above, set it to a plain description of the real one, for example "Weekdays at 9:00 (Asia/Kolkata)".
+- Keep both tasks hourly. The page's buttons (Check sources now, Write in now, resync and catch-up requests) are only picked up when a task wakes.
+  - To write approved changes in less often, set `schedule.apply_every` (step 5) and leave the apply task hourly.
+  - If the person insists on an ingest task that wakes less often, set `config/settings.schedule.ingest_wakes` to when it wakes in plain words, for example "Daily at 9:30 (Asia/Kolkata)". The page then stops promising "within the hour", and `ingest_every` should not ask for more than the task can do.
+  - `config/settings.schedule.apply` is shown to reviewers as when approved changes get written in. Keep it a plain description of what really happens, for example "Weekdays at 9:00 (Asia/Kolkata)".
 - **If RemoteTrigger isn't available on this surface:** give the person the table above to fill in at claude.ai/code/routines, then New routine, one field at a time, and ask them to paste back the two routine links.
 - Run ingest once now (a first run is always due). It records the cursors, so sources start from today, and reads the full client list if a CRM source is on. Then check that the Activity tab shows the run.
 
