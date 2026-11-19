@@ -44,12 +44,30 @@ Never run setup in this repository itself. It is the blank that copies are made 
 
 ## How it works
 
+**The full explanation, in plain words, is in [ops/HOW-IT-WORKS.md](ops/HOW-IT-WORKS.md).** It ships inside every company's copy. The outline:
+
+Each company has four parts:
+
+| Part | What it is |
+|---|---|
+| Its repository, `<company>-knowledge` | The facts as Markdown files, packaged as a Claude plugin, plus the instructions in `ops/` |
+| Its control panel | A private page on claude.ai where people review changes and manage sources, rules and schedules. It has its own small database |
+| An ingest task | A Claude scheduled task that reads the sources and writes proposals to the control panel. It never touches the files |
+| An apply task | A Claude scheduled task that writes approved proposals into the files and commits to `main` |
+
+A fact gets in like this:
+
 1. **Ingest** reads the CRM, calls, documents and web pages as often as the control panel says, and writes each candidate change as a proposal on the control panel.
 2. **People review.** An editor approves, revises with Claude, edits or rejects each proposal on the control panel.
 3. **Apply** writes approved proposals into the company's repo and commits to `main`. By default that happens within the hour. A company can batch it instead, for example on weekdays at 9:00, and editors then get a Write in now button for anything that can't wait.
 4. **Everyone's Claude** picks the change up through organization sync and plugin auto-update.
 
-- Ingest and apply are Claude scheduled tasks on the admin's account. They use your claude.ai connectors, so there are no API keys or servers to run.
+Worth knowing from the start:
+
+- Ingest and apply are Claude scheduled tasks on the admin's account. They use that person's claude.ai connectors, so there are no API keys or servers to run. Only that person can change or run them.
+- Both tasks wake every hour and stop within seconds when nothing is due. How often the work really happens is set on the control panel, so nobody edits a task to change a schedule.
+- The control panel's data (proposals, sources, rules, history) lives in the page's own database, not in the repository.
+- The published control panel does not follow `review/index.html` by itself. After changing that file, republish the page.
 - `references/INDEX.md` tells ingest where each kind of fact belongs, so every company can shape its knowledge base its own way.
 - Day to day, Claude loads only the skill's description, then the files a task needs.
 
@@ -61,6 +79,7 @@ Never run setup in this repository itself. It is the blank that copies are made 
 | `ops/ingest.md`, `ops/apply.md` | Instructions the two scheduled tasks follow | No |
 | `ops/sources/` | How each kind of source is read | Only when a company adds its own source type |
 | `ops/due.py`, `ops/check_kb.py`, `ops/setup.py` | The schedule gate, the checks before every commit, and the one-time fill-in | No |
+| `ops/HOW-IT-WORKS.md` | The plain-words explanation of every part, for anyone new | No |
 | `.claude/skills/kb-setup/` | The setup and repair skill | No |
 | `skills/__SLUG__-knowledge/` | Starter knowledge files | Yes: this becomes the company's knowledge |
 | `kb.yaml`, `.claude-plugin/`, `ops/README.company.md` | Company settings, plugin manifest and the company's README | Yes, filled in by setup |
@@ -69,7 +88,7 @@ Never run setup in this repository itself. It is the blank that copies are made 
 
 A company's repo is a copy, not a fork, so it does not follow this repository by itself. To bring a newer version of the software into an existing copy:
 
-1. Copy `ops/ingest.md`, `ops/apply.md`, `ops/due.py`, `ops/check_kb.py`, `ops/sources/` and `.claude/skills/kb-setup/` across as they are. Keep any source adapters the company added.
+1. Copy `ops/ingest.md`, `ops/apply.md`, `ops/due.py`, `ops/check_kb.py`, `ops/HOW-IT-WORKS.md`, `ops/sources/` and `.claude/skills/kb-setup/` across as they are. Keep any source adapters the company added.
 2. Copy `review/index.html` across, then put the company name and slug back in the three places that hold `__COMPANY__` and `__SLUG__`: the title, the line above the heading, and the `COMPANY` and `SLUG` constants.
 3. Commit, then open the copy in Claude and say "Republish the control panel". If the new page needs a capability the old one did not have, the setup skill lists them in its step 5.
 

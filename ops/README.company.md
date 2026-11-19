@@ -1,11 +1,28 @@
 # __COMPANY__ knowledge base
 
-The source of truth Claude uses for anything about __COMPANY__. It installs as a Claude plugin, and its main skill is `skills/__SLUG__-knowledge`.
+The source of truth Claude uses for anything about __COMPANY__: what the company is, its products, its clients, what shipped when, and how it sounds. It installs as a Claude plugin, so everyone's Claude answers from the same facts.
 
-- **Control panel:** __REVIEW_URL__. Review proposed changes, manage sources, connectors and rules, request catch-ups, see activity, and find install steps.
-- **What the scheduled tasks do:** `ops/ingest.md` (daily, proposes changes) and `ops/apply.md` (hourly, writes approved ones here)
-- **Where each fact lives:** `skills/__SLUG__-knowledge/references/INDEX.md`
-- **How each source is read:** `ops/sources/`
+**New here? Read [How the knowledge base works](ops/HOW-IT-WORKS.md).** It explains every part in plain words.
+
+## The three things to know
+
+1. **The facts are files in this repository**, under `skills/__SLUG__-knowledge/references/`. `INDEX.md` in that folder lists every file, what it holds, and whether it is internal or may be quoted to customers.
+2. **Nobody edits them by hand day to day.** Claude reads the company's sources on a schedule and proposes changes on the control panel. A person approves each one. Approved changes are then written into the files here.
+3. **The control panel is where everything happens:** __REVIEW_URL__
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Review proposed changes, suggest a correction | Control panel, Review and Suggest a change tabs |
+| The sources Claude reads, and what it looks for in each | Control panel, Sources tab |
+| What is never recorded, and banned text | Control panel, Rules tab |
+| When sources are read and when changes are written in, and the run history | Control panel, Activity tab. It also links to the two scheduled tasks |
+| Who may approve | The people the control panel is shared with as Editor, in its Share menu |
+| The facts themselves | `skills/__SLUG__-knowledge/references/` |
+| What the two scheduled tasks do | `ops/ingest.md` (reads sources, proposes changes) and `ops/apply.md` (writes approved changes here) |
+| How each kind of source is read | `ops/sources/` |
+| The control panel's source code | `review/index.html` |
 
 ## Install
 
@@ -20,9 +37,11 @@ Then turn on auto-update for the `__SLUG__` marketplace in `/plugin`, under Mark
 
 ## Changing things
 
-Sources, connectors and rules are managed on the control panel, not in files. To add a new kind of source, add an adapter in `ops/sources/` modelled on the existing ones, then add the source on the control panel.
-
-You can also edit the knowledge files directly and push. Run `python3 ops/check_kb.py` before committing.
+- **A fact:** suggest it on the control panel. It is proposed, reviewed and written in like any other change. Admins can also edit a knowledge file directly and push; run `python3 ops/check_kb.py` first.
+- **Sources, rules, schedule:** on the control panel, not in files.
+- **A new kind of source:** add an adapter in `ops/sources/` modelled on the existing ones, then add the source on the control panel.
+- **The control panel page:** edit `review/index.html`, commit, then open this repository in Claude and say "Republish the control panel". The published page does not follow the repository by itself.
+- **The scheduled tasks:** only their owner can change, pause or run them, from the links on the Activity tab.
 
 ## Where the software comes from
 
