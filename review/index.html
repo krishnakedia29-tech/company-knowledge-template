@@ -783,7 +783,7 @@
       try {
         await state.db.collection("suggestions").add({ text: t, source: (s.source || "").trim(), status: "new", created_by: state.me, created_at: now() });
         state.ui._suggest = {};
-        toast("Sent. It shows up under Review " + (schedule().apply_every ? "after the next run" : "within the hour") + ".");
+        toast("Sent. It shows up under Review " + (schedule().apply_every || schedule().ingest_wakes ? "after the next run" : "within the hour") + ".");
       } catch (err) { s.busy = false; s.error = writeError(err); }
       render();
     } },
