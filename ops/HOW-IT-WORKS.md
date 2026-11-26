@@ -60,7 +60,7 @@ On a pending proposal an editor can:
 
 Sometimes the knowledge is already written down, just not in the knowledge base: a product guide, a spec, the transcript of a call that was not recorded where the sources look. On the **Suggest a change** tab, "Add a document or transcript" takes it in one go.
 
-1. Choose what it is (a document the company wrote, or a call or meeting transcript), then pick a file or paste the text. The page reads PDF, Word (.docx), plain text, Markdown and subtitle files (.vtt, .srt). It shows the text it found, so you can check it before sending. A scanned PDF has no text to find: paste the text instead.
+1. Choose what it is (a document the company wrote, or a call or meeting transcript), then pick a file or paste the text. It takes PDF, Word, PowerPoint, spreadsheets, pictures and text files, up to 10 MB each. The page does not read the file. It stores the original exactly as it is, and Claude opens it in the task, so text, tables, charts, pictures, slides and scanned pages are all read together.
 2. Give it a name. Every change that comes from it carries that name.
 3. Press Send to Claude. Within the hour, the apply task reads it against the knowledge base as it is today and works out what is new, what makes an existing line out of date, and where each point belongs.
 4. The changes appear under Review, marked **Manual upload** with the document's name. The Source filter has an entry for each uploaded document, so you can look at one document's changes on their own and use Approve all on just those.
@@ -72,7 +72,8 @@ Worth knowing:
 - **It is read against the real files.** Points the knowledge base already has are left out, and an outdated line is proposed as a replacement, not as a second line that contradicts the first.
 - **A document the company wrote counts as confirmed**, unless it says it is a draft. From a transcript, what the other side says becomes patterns in the internal call insights, and product facts are taken only from what the company's own team says.
 - **A long document arrives in batches** of up to 50 changes per run, an hour apart.
-- **The full text is not kept.** It is stored on the page only until it has been read, then deleted. The changes and a short quote for each remain. Until then, everyone the page is shared with could open it, so do not add something that not all of them should see.
+- **Old formats work too.** Word and PowerPoint files, including the old .doc and .ppt, are turned into pages for Claude to read. For a recording, add its transcript: audio and video are not taken.
+- **The file is not kept.** It is stored on the page only until it has been read, then deleted. The changes and a short quote for each remain. Until then, everyone the page is shared with could open it, so do not add something that not all of them should see.
 - **Nothing is written in until an editor approves it**, exactly as with every other source.
 
 ## Changing the file structure
@@ -161,7 +162,7 @@ To change the page, edit `review/index.html` in the repository, commit, then ope
 | Collection | Holds | Written by |
 |---|---|---|
 | `proposals` | One document per proposed change: `status` (pending, approved, applied, rejected, failed), `title`, `file`, `section`, `change` (add, edit, remove, split), `current_text`, `proposed_text`, `audience`, `confidence`, `why`, `evidence`, `source`. Reviewing adds `reviewer`, `reviewed_at`, `final_text`, `reject_reason`. A revision with Claude also keeps the first version in `original`, and may add `new_file` when the change creates its file. A structure change has `change: restructure` and its steps in `plan`. Applying adds `applied_at` and `commit_url`, or `failure`. | Ingest creates, editors decide, apply records the outcome |
-| `suggestions` | Corrections typed on the page or sent by Claude: `text`, `source`, `status` (new, converted, dismissed). An uploaded document or transcript is one too, with `kind: upload`, a `name`, and its text in `suggestions/<id>/parts` until it has been read | Contributors and editors |
+| `suggestions` | Corrections typed on the page or sent by Claude: `text`, `source`, `status` (new, converted, dismissed). An uploaded document or transcript is one too, with `kind: upload`, a `name`, and the original file or pasted text in `suggestions/<id>/parts` until it has been read | Contributors and editors |
 | `sources` | One document per source: `name`, `type`, `enabled`, `guidelines`, `never_record`, `settings`, and the progress of a catch-up (`backfill`) or resync (`resync`) | Editors. The ingest task writes only the progress |
 | `config/settings` | `rules`, `schedule` and `repo_url` | Editors |
 | `meta/ingest` | Where each source was read up to, and when the sources were last checked | Ingest |
@@ -208,6 +209,7 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 | `apply.md` | What the apply task does, step by step |
 | `sources/` | How each kind of source is read. One file per kind. A new kind of source needs a file here |
 | `due.py` | Decides whether a task that just woke has work to do |
+| `upload_file.py` | Puts an uploaded file back together for the task to read, turning office files into pages |
 | `check_kb.py` | The checks before every commit |
 | `routines.json` | A record of the two tasks as they were created, if setup saved one |
 | `HOW-IT-WORKS.md` | This file |
