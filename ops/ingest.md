@@ -21,7 +21,7 @@ You run on a schedule with nobody watching. Read what is new in each enabled sou
 2. Read the proposals once: query `proposals` where `status` is `pending`, `approved` or `rejected`. Never propose what is already pending or approved, and never re-propose something a person rejected unless the source has changed since (different evidence).
 3. **Suggestions and uploads.** Follow "Converting suggestions" and "Uploaded documents and transcripts" below.
 4. **Sources.** For each source with `enabled: true`, in `order`:
-   1. Read `ops/sources/<type>.md`. If there is no adapter for the type, skip the source and note it in the run summary.
+   1. Read `ops/sources/<type>.md`. If there is no adapter for the type, skip the source and note it in the run summary. A source with type `suggestions` stands for the control panel's Suggest a change tab: there is nothing to fetch for it here, because step 3 handles it. Skip it without a note, and do not count it when sharing the cap in step 4.6.
    2. **Cursor.** Unless the adapter reads everything every run (it says so), a source with no cursor in `meta/ingest` gets this run's start time as its cursor and fetches nothing new this run. Sources start from the day they are added; older material only comes in through a catch-up.
    3. **Catch-up first.** If `backfill.status` is `requested` or `running`, fetch the items dated between `backfill.done_until` (or `backfill.from`) and `backfill.to`, oldest first.
    4. **Then new items** dated after the cursor, oldest first, as the adapter describes. Some adapters read everything each run instead; they say so and ignore cursors.
@@ -54,6 +54,8 @@ The control panel is internal, so `title`, `why`, `evidence` and `source` may na
 ## Converting suggestions
 
 Query `suggestions` where `status` is `new` or `reading`.
+
+**Its source settings.** The Suggest a change tab is listed as a source on the control panel. If `sources` holds a document with type `suggestions`, its `guidelines` and `never_record` apply to every suggestion and upload, on top of the global rules and of what the message itself asks.
 
 **Claim each one before you work on it**, because the ingest task and the apply task can be awake at the same time. Update it to `status: "reading"` with `reading_since` set to now, pinning `if_version` to the version you read. If that write is refused, another run has taken it: skip it. Skip one that is already `reading` with a `reading_since` less than two hours old, for the same reason. One that has been `reading` for longer was left behind by a run that died: claim it and carry on.
 

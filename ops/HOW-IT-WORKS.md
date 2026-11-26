@@ -41,7 +41,7 @@ People can also start a change themselves. Anyone the page is shared with as a C
 | **Review** | The queue. **Pending** holds proposals waiting for a decision, **Approved** holds the ones waiting to be written in, **History** holds applied, rejected and failed ones. A Source filter narrows any of the three to one source. |
 | **Suggest a change** | One box, like a chat: type what should change, attach any number of documents, and send. Below it, what was sent and what became of each. |
 | **Files** | Every knowledge file, who may see it, what it holds and its sections. Editors can change the structure here: create a file, move a section, rename, delete. |
-| **Sources** | The places Claude reads. Add one, edit what to look for and what never to record, turn it on or off, check its connector, ask for a catch-up or a resync. |
+| **Sources** | The places Claude reads. Add one, edit what to look for and what never to record, turn it on or off, check its connector, ask for a catch-up or a resync. The Suggest a change tab is listed here as a source too, always on, with its own guidelines and how much has been sent. |
 | **Rules** | Rules for every source: what is never recorded, text that must never appear, how many changes one run may propose, and the file size limit. |
 | **Activity** | When the sources are checked and when approved changes are written in, with buttons to change the first and to ask for a check now. Below that, the recent runs and what each did. |
 | **Install** | How to install the knowledge base for a whole organization, for one person, and in Claude Code. |

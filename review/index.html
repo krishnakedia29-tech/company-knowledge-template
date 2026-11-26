@@ -901,7 +901,7 @@
     return byName ? byName.id : s.name ? "name:" + s.name : "_other";
   }
   function srcLabel(key, p) {
-    if (key === "_suggestion") return "Suggested on this page";
+    if (key === "_suggestion") return suggestSource().name;
     if (key.startsWith("upload:")) {
       const up = state.suggestions.find((x) => x.id === key.slice(7));
       return "Manual upload: " + ((up && up.name) || (p && p.source && p.source.title) || "a document");
@@ -1417,10 +1417,57 @@
     u.checking = false; render();
   }
 
+  // What people send from the Suggest a change tab is a source too. It is always on and needs no connector. Its card is
+  // shown even before anyone has saved guidelines for it; saving them creates its document in "sources".
+  const SUGGEST_SOURCE = "suggested-changes";
+  const suggestSource = () => state.sources.find((s) => s.type === "suggestions")
+    || { id: SUGGEST_SOURCE, type: "suggestions", name: "Suggested changes", description: "Messages and documents that people send from the Suggest a change tab of this page.", guidelines: "", never_record: [], unsaved: true };
+  function suggestSourceCard() {
+    const s = suggestSource();
+    const u = ui("src-" + s.id);
+    if (u.mode === "edit") {
+      const d = u.draft;
+      const pid = "src-" + s.id + "-";
+      return h("form", { class: "card", "data-source": s.id, onsubmit: (e) => {
+        e.preventDefault();
+        const fields = { guidelines: (d.guidelines || "").trim(), never_record: d.never_record || [], updated_at: now() };
+        if (s.unsaved) save("sources/" + s.id, "src-" + s.id, Object.assign({ name: s.name, type: "suggestions", enabled: true, description: s.description, order: 0, created_at: now() }, fields), "Saved", true);
+        else save("sources/" + s.id, "src-" + s.id, fields, "Saved");
+      } },
+        h("div", { class: "meta" }, h("span", { class: "pill plain" }, "This page")),
+        h("h3", null, s.name),
+        area(pid + "guide", "What to look for", d.guidelines, (v) => (d.guidelines = v), "Claude follows this for every message and document sent from the Suggest a change tab, on top of what the message itself asks."),
+        area(pid + "never", "Never record from here", (d.never_record || []).join("\n"), (v) => (d.never_record = lines(v)), "One rule per line. The global rules on the Rules tab apply too."),
+        h("div", { class: "actions" },
+          h("button", { class: "btn primary", type: "submit", disabled: !!u.busy }, "Save"),
+          h("button", { class: "btn quiet", type: "button", onclick: () => { delete state.ui["src-" + s.id]; render(); } }, "Cancel")),
+        u.error ? h("p", { class: "error" }, u.error) : null);
+    }
+    const sent = state.suggestions;
+    const waiting = sent.filter((x) => x.status === "new" || x.status === "reading").length;
+    const mine = (p) => { const k = (p.source || {}).kind; return k === "suggestion" || k === "upload"; };
+    const pending = state.proposals.filter((p) => p.status === "pending" && mine(p)).length;
+    const last = sent.length ? sent.reduce((a, b) => (String(a.created_at || "") > String(b.created_at || "") ? a : b)) : null;
+    const box = h("div", { class: "actions" },
+      h("button", { class: "btn", onclick: () => { state.view = "suggest"; render(); focusLater("compose-text"); } }, "Open Suggest a change"),
+      state.canEdit ? h("button", { class: "btn quiet", onclick: () => { u.mode = "edit"; u.draft = { guidelines: s.guidelines || "", never_record: [...(s.never_record || [])] }; render(); } }, "Edit") : null);
+    if (u.error) box.append(h("p", { class: "error" }, u.error));
+    return h("article", { class: "card", "data-source": s.id },
+      h("div", { class: "meta" }, h("span", { class: "pill good" }, "Always on"), h("span", { class: "pill plain" }, "This page"), h("span", { class: "pill plain" }, "No connector needed")),
+      h("h3", null, s.name || "Suggested changes"), h("p", { class: "why" }, s.description || ""),
+      h("dl", { class: "facts" },
+        h("dt", null, "What to look for"), h("dd", null, s.guidelines || "Whatever each message asks for"),
+        h("dt", null, "Never record"), h("dd", null, (s.never_record || []).length ? s.never_record.join("\n") : "Only the global rules"),
+        h("dt", null, "Sent so far"), h("dd", null, sent.length ? sent.length + (sent.length === 1 ? " message" : " messages") + ", the last one " + fmtDate(last.created_at) + (waiting ? ". " + waiting + " waiting to be read" : "") : "Nothing yet"),
+        h("dt", null, "Read"), h("dd", null, "Within the hour of being sent, whatever the schedule for the other sources"),
+        h("dt", null, "Waiting for review"), h("dd", null, pending ? pending + (pending === 1 ? " change" : " changes") : "Nothing")),
+      box);
+  }
+
   function sourcesView() {
     const out = [h("p", { class: "note" }, "These are the places Claude reads. Schedule: " + everyLabel(schedule().ingest_every).toLowerCase() + " (change it on the Activity tab). The scheduled task uses the connectors of the person who set it up; the connector status on each card is yours.")];
-    const list = [...state.sources].sort((a, b) => (a.order || 0) - (b.order || 0));
-    if (!list.length) out.push(h("div", { class: "empty" }, h("strong", null, "No sources yet"), state.canEdit ? "Add the first one below." : "An editor adds them."));
+    const list = state.sources.filter((s) => s.type !== "suggestions").sort((a, b) => (a.order || 0) - (b.order || 0));
+    out.push(suggestSourceCard());
     for (const s of list) out.push(sourceCard(s));
     if (state.canEdit) {
       const a = ui("_add");
