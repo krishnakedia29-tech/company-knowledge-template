@@ -1163,6 +1163,13 @@
       h("p", { class: "hint" }, "Enter sends. Shift and Enter starts a new line. Files are deleted once Claude has read them; until then, everyone this page is shared with can open them."));
   }
 
+  // A message is read when the task next wakes. The page cannot start the task; its owner can, on the task's own page.
+  function readSooner() {
+    const url = safeUrl(schedule().apply_url);
+    return h("p", { class: "status" }, "Claude reads this the next time its task wakes, which it does every hour. ",
+      url ? h("a", { href: url, target: "_blank", rel: "noopener" }, "Open the task") : null, url ? ": its owner can press Run now there to have it read straight away." : null);
+  }
+
   function sentRow(x) {
     const upload = x.kind === "upload";
     const n = (x.proposal_ids || []).length;
@@ -1175,6 +1182,7 @@
       files.length ? h("div", { class: "chips" }, ...files.map((f) => h("span", { class: "chip sent" }, h("span", null, f.name || "file"), h("small", null, fmtSize(Number(f.bytes) || 0))))) : null,
       !upload && x.source ? h("p", { class: "where" }, "Source: " + x.source) : null,
       x.note ? h("p", { class: "status" }, "Claude: " + x.note) : null,
+      x.status === "new" || x.status === "reading" ? readSooner() : null,
       n ? h("div", { class: "actions" }, h("button", { class: "btn small", onclick: () => { state.view = "review"; state.filter = "pending"; state.srcFilter = upload ? "upload:" + x.id : "_suggestion"; render(); } }, "Show " + (n === 1 ? "the change" : "the changes") + " under Review")) : null);
   }
 
@@ -1459,8 +1467,9 @@
         h("dt", null, "What to look for"), h("dd", null, s.guidelines || "Whatever each message asks for"),
         h("dt", null, "Never record"), h("dd", null, (s.never_record || []).length ? s.never_record.join("\n") : "Only the global rules"),
         h("dt", null, "Sent so far"), h("dd", null, sent.length ? sent.length + (sent.length === 1 ? " message" : " messages") + ", the last one " + fmtDate(last.created_at) + (waiting ? ". " + waiting + " waiting to be read" : "") : "Nothing yet"),
-        h("dt", null, "Read"), h("dd", null, "Within the hour of being sent, whatever the schedule for the other sources"),
+        h("dt", null, "Read"), h("dd", null, "Within the hour of being sent, when the task that writes changes in next wakes. This does not follow the schedule of the other sources, and a resync does not apply here."),
         h("dt", null, "Waiting for review"), h("dd", null, pending ? pending + (pending === 1 ? " change" : " changes") : "Nothing")),
+      waiting ? readSooner() : null,
       box);
   }
 
