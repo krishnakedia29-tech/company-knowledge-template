@@ -32,14 +32,14 @@ The two tasks are ordinary Claude sessions that start on a timer, open this repo
 4. **Apply writes it in.** When a write-in is due, the apply task takes every approved proposal, makes the change in the file, runs the checks, commits to `main` and pushes. Status: `applied`, with a link to the commit. If the change cannot be made, for example because the line it replaces has changed since, the status is `failed` with the reason, and nothing is written for that proposal.
 5. **Everyone's Claude picks it up.** An organization that syncs the repository automatically gets the new version without anyone doing anything. Individuals get it through plugin auto-update.
 
-People can also start a change themselves. Anyone the page is shared with as a Contributor can type a correction on the **Suggest a change** tab, or add a whole document or transcript there. Claude can add a correction too, when a conversation corrects a fact. Neither is an approval: the next run turns it into proposals, and an editor still has to approve each one.
+People can also start a change themselves. Anyone the page is shared with as a Contributor can type a correction on the **Suggest a change** tab, or attach whole documents there. Claude can add a correction too, when a conversation corrects a fact. Neither is an approval: the next run turns it into proposals, and an editor still has to approve each one.
 
 ## The control panel, tab by tab
 
 | Tab | What it is for |
 |---|---|
 | **Review** | The queue. **Pending** holds proposals waiting for a decision, **Approved** holds the ones waiting to be written in, **History** holds applied, rejected and failed ones. A Source filter narrows any of the three to one source. |
-| **Suggest a change** | A form for a correction and where it comes from, and a second one to add a whole document or transcript. Below them, the recent suggestions and uploads and what became of each. |
+| **Suggest a change** | One box, like a chat: type what should change, attach any number of documents, and send. Below it, what was sent and what became of each. |
 | **Files** | Every knowledge file, who may see it, what it holds and its sections. Editors can change the structure here: create a file, move a section, rename, delete. |
 | **Sources** | The places Claude reads. Add one, edit what to look for and what never to record, turn it on or off, check its connector, ask for a catch-up or a resync. |
 | **Rules** | Rules for every source: what is never recorded, text that must never appear, how many changes one run may propose, and the file size limit. |
@@ -56,24 +56,29 @@ On a pending proposal an editor can:
 
 **Approve all** and **Reject all** act on every card in view, and respect whatever is open on a card. On the Approved tab, **Move back to pending** undoes an approval that has not been written in yet, and restores the first version if Claude had revised it.
 
-## Adding a document or a transcript by hand
+## Telling Claude directly: messages and documents
 
-Sometimes the knowledge is already written down, just not in the knowledge base: a product guide, a spec, the transcript of a call that was not recorded where the sources look. On the **Suggest a change** tab, "Add a document or transcript" takes it in one go.
+The **Suggest a change** tab works like a chat. There is one box. Type what should change, attach any number of files, and press Send (or Enter).
 
-1. Choose what it is (a document the company wrote, or a call or meeting transcript), then pick a file or paste the text. It takes PDF, Word, PowerPoint, spreadsheets, pictures and text files, up to 10 MB each. The page does not read the file. It stores the original exactly as it is, and Claude opens it in the task, so text, tables, charts, pictures, slides and scanned pages are all read together.
-2. Give it a name. Every change that comes from it carries that name.
-3. Press Send to Claude. Within the hour, the apply task reads it against the knowledge base as it is today and works out what is new, what makes an existing line out of date, and where each point belongs.
-4. The changes appear under Review, marked **Manual upload** with the document's name. The Source filter has an entry for each uploaded document, so you can look at one document's changes on their own and use Approve all on just those.
+- **A short message with nothing attached** is a correction: "Campaigns is live now, not in beta." It becomes one or two proposals.
+- **A message with files** hands Claude whole documents: "update the knowledge base with everything in these", with three product guides attached. Use it when the knowledge is already written down somewhere, just not in the knowledge base: a guide, a spec, a deck, the transcript of a call.
 
-Back on the Suggest a change tab, the upload shows what came of it: how many changes it turned into, how many points were already known, and whether anything fit no file.
+What happens to a file:
+
+1. The page stores it exactly as it is. It does not read it. PDF, Word, PowerPoint, spreadsheets, pictures and text files are taken, up to 10 MB each, 10 files and 20 MB per message. Drop them on the box, paste them, or use Attach files.
+2. Within the hour, the apply task opens each original and reads all of it: running text, tables, charts, pictures, slides and scanned pages. Word and PowerPoint files, the old .doc and .ppt included, are turned into pages first so their pictures are read too.
+3. It compares what it read with the knowledge base as it is today, and works out what is new, what makes an existing line out of date, and where each point belongs.
+4. The changes appear under Review, marked **Manual upload** with the file each one came from. The Source filter has an entry for each message, so you can look at its changes on their own and use Approve all on just those.
+
+Back on the Suggest a change tab, each message shows what came of it: how many changes it turned into, how many points were already known, and anything that was left out or fit no file.
 
 Worth knowing:
 
 - **It is read against the real files.** Points the knowledge base already has are left out, and an outdated line is proposed as a replacement, not as a second line that contradicts the first.
-- **A document the company wrote counts as confirmed**, unless it says it is a draft. From a transcript, what the other side says becomes patterns in the internal call insights, and product facts are taken only from what the company's own team says.
-- **A long document arrives in batches** of up to 50 changes per run, an hour apart.
-- **Old formats work too.** Word and PowerPoint files, including the old .doc and .ppt, are turned into pages for Claude to read. For a recording, add its transcript: audio and video are not taken.
-- **The file is not kept.** It is stored on the page only until it has been read, then deleted. The changes and a short quote for each remain. Until then, everyone the page is shared with could open it, so do not add something that not all of them should see.
+- **Something the company wrote counts as confirmed**, unless it says it is a draft. From a transcript, what the other side says becomes patterns in the internal call insights, and product facts are taken only from what the company's own team says. Claude decides which is which for each file; say so in the message if it could be unclear.
+- **A lot of material arrives in batches** of up to 50 changes per run, an hour apart.
+- **For a recording, attach its transcript.** Audio and video are not taken.
+- **Files are not kept.** They are stored on the page only until they have been read, then deleted. The changes and a short quote for each remain. Until then, everyone the page is shared with could open them, so do not send something that not all of them should see.
 - **Nothing is written in until an editor approves it**, exactly as with every other source.
 
 ## Changing the file structure
@@ -155,14 +160,14 @@ The tasks record when they last worked in `meta/ingest` and `meta/apply`, which 
 - **The page's map of the knowledge base: automatic.** After every write-in, the apply task refreshes `meta/kb`, the list of files and sections that Revise with Claude uses.
 - **The control panel page itself: manual.** Nothing links the published page to `review/index.html`. The page changes only when someone publishes a new version.
 
-To change the page, edit `review/index.html` in the repository, commit, then open the repository in Claude and say "Republish the control panel". If someone changes the published page directly, copy that change back into the repository afterwards, or the next publish from the repository will undo it. The scheduled tasks cannot do either: they can write to the page's database, but they cannot read or publish the page.
+To change the page, edit `review/index.html` in the repository, commit, then open the repository in Claude and say "Republish the control panel". The company's look (fonts, colors, shapes) is the block marked `theme` at the top of that file, and its logo is the block marked `logo`; everything else is the same for every company. If someone changes the published page directly, copy that change back into the repository afterwards, or the next publish from the repository will undo it. The scheduled tasks cannot do either: they can write to the page's database, but they cannot read or publish the page.
 
 ## The database
 
 | Collection | Holds | Written by |
 |---|---|---|
 | `proposals` | One document per proposed change: `status` (pending, approved, applied, rejected, failed), `title`, `file`, `section`, `change` (add, edit, remove, split), `current_text`, `proposed_text`, `audience`, `confidence`, `why`, `evidence`, `source`. Reviewing adds `reviewer`, `reviewed_at`, `final_text`, `reject_reason`. A revision with Claude also keeps the first version in `original`, and may add `new_file` when the change creates its file. A structure change has `change: restructure` and its steps in `plan`. Applying adds `applied_at` and `commit_url`, or `failure`. | Ingest creates, editors decide, apply records the outcome |
-| `suggestions` | Corrections typed on the page or sent by Claude: `text`, `source`, `status` (new, converted, dismissed). An uploaded document or transcript is one too, with `kind: upload`, a `name`, and the original file or pasted text in `suggestions/<id>/parts` until it has been read | Contributors and editors |
+| `suggestions` | Corrections typed on the page or sent by Claude: `text`, `source`, `status` (new, converted, dismissed). A message with files attached is one too, with `kind: upload`, the list of `files`, and the original files in `suggestions/<id>/parts` until they have been read | Contributors and editors |
 | `sources` | One document per source: `name`, `type`, `enabled`, `guidelines`, `never_record`, `settings`, and the progress of a catch-up (`backfill`) or resync (`resync`) | Editors. The ingest task writes only the progress |
 | `config/settings` | `rules`, `schedule` and `repo_url` | Editors |
 | `meta/ingest` | Where each source was read up to, and when the sources were last checked | Ingest |
@@ -190,7 +195,7 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 | What you see | What is going on | What to do |
 |---|---|---|
 | An approved change is not in the knowledge base yet | It waits on the Approved tab until the next write-in | Look at the card on the Approved tab for when that is. If **Write in now** is offered, press it. |
-| A document we wrote is not reflected in the knowledge base | Nobody has shown it to Claude | Suggest a change tab, "Add a document or transcript" |
+| A document we wrote is not reflected in the knowledge base | Nobody has shown it to Claude | Suggest a change tab: attach it and send |
 | An upload still says "Waiting to be read" after more than an hour | The apply task has not woken, or it failed | Activity tab, and the task's own page for its run history |
 | Information is in the wrong file, or there is no file for it | The structure needs to change | Files tab, "Change the file structure". For a pending proposal, Revise with Claude and ask for a new file |
 | A change shows "Couldn't be written" | The line it replaces changed after it was proposed, or a check failed. The reason is on the card | Suggest it again if it still applies |
@@ -209,7 +214,8 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 | `apply.md` | What the apply task does, step by step |
 | `sources/` | How each kind of source is read. One file per kind. A new kind of source needs a file here |
 | `due.py` | Decides whether a task that just woke has work to do |
-| `upload_file.py` | Puts an uploaded file back together for the task to read, turning office files into pages |
+| `upload_file.py` | Puts a message's attached files back together for the task to read, turning office files into pages |
+| `update_page.py` | Brings a newer control panel page in from the template, keeping this company's name, theme and logo |
 | `check_kb.py` | The checks before every commit |
 | `routines.json` | A record of the two tasks as they were created, if setup saved one |
 | `HOW-IT-WORKS.md` | This file |

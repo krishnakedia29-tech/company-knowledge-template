@@ -37,11 +37,12 @@ Then turn on auto-update for the `__SLUG__` marketplace in `/plugin`, under Mark
 
 ## Changing things
 
-- **A whole document or transcript:** add the file on the control panel's Suggest a change tab (PDF, Word, PowerPoint, a picture, text). Claude opens the original, reads it against the knowledge base and lists what is new under Review, marked Manual upload.
+- **Whole documents or transcripts:** on the control panel's Suggest a change tab, attach as many files as you need (PDF, Word, PowerPoint, pictures, text), say what to do with them, and send, as in a chat. Claude opens the originals, reads them against the knowledge base and lists what is new under Review, marked Manual upload.
 - **A fact:** suggest it on the control panel. It is proposed, reviewed and written in like any other change. Admins can also edit a knowledge file directly and push; run `python3 ops/check_kb.py` first.
 - **The file structure** (a new file, moving a section, renaming): on the control panel's Files tab. It is carried out at the next write-in.
 - **Sources, rules, schedule:** on the control panel, not in files.
 - **A new kind of source:** add an adapter in `ops/sources/` modelled on the existing ones, then add the source on the control panel.
+- **How the control panel looks:** the blocks marked `theme` (fonts, colors, shapes) and `logo` at the top of `review/index.html` are yours to restyle.
 - **The control panel page:** edit `review/index.html`, commit, then open this repository in Claude and say "Republish the control panel". The published page does not follow the repository by itself.
 - **The scheduled tasks:** only their owner can change, pause or run them, from the links on the Activity tab.
 

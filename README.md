@@ -75,11 +75,12 @@ Worth knowing from the start:
 
 | Path | What it is | Changes per company? |
 |---|---|---|
-| `review/index.html` | The control panel page | Only the company name and slug, filled in by setup |
+| `review/index.html` | The control panel page | The company name and slug, filled in by setup, and two marked blocks a company may restyle: `theme` (fonts, colors, shapes) and `logo` |
 | `ops/ingest.md`, `ops/apply.md` | Instructions the two scheduled tasks follow | No |
 | `ops/sources/` | How each kind of source is read | Only when a company adds its own source type |
 | `ops/due.py`, `ops/check_kb.py`, `ops/setup.py` | The schedule gate, the checks before every commit, and the one-time fill-in | No |
-| `ops/upload_file.py` | Puts a file uploaded on the control panel back together for the task to read | No |
+| `ops/upload_file.py` | Puts files attached on the control panel back together for the task to read | No |
+| `ops/update_page.py` | Brings a newer page in from this template, keeping the company's name, theme and logo | No |
 | `ops/HOW-IT-WORKS.md` | The plain-words explanation of every part, for anyone new | No |
 | `.claude/skills/kb-setup/` | The setup and repair skill | No |
 | `skills/__SLUG__-knowledge/` | Starter knowledge files | Yes: this becomes the company's knowledge |
@@ -89,8 +90,8 @@ Worth knowing from the start:
 
 A company's repo is a copy, not a fork, so it does not follow this repository by itself. To bring a newer version of the software into an existing copy:
 
-1. Copy `ops/ingest.md`, `ops/apply.md`, `ops/due.py`, `ops/check_kb.py`, `ops/upload_file.py`, `ops/HOW-IT-WORKS.md`, `ops/sources/` and `.claude/skills/kb-setup/` across as they are. Keep any source adapters the company added.
-2. Copy `review/index.html` across, then put the company name and slug back in the three places that hold `__COMPANY__` and `__SLUG__`: the title, the line above the heading, and the `COMPANY` and `SLUG` constants.
+1. Copy `ops/ingest.md`, `ops/apply.md`, `ops/due.py`, `ops/check_kb.py`, `ops/upload_file.py`, `ops/update_page.py`, `ops/HOW-IT-WORKS.md`, `ops/sources/` and `.claude/skills/kb-setup/` across as they are. Keep any source adapters the company added.
+2. Run `python3 ops/update_page.py <path to this template's review/index.html>` in the copy. It brings the new page in and keeps the company's name, slug, theme and logo.
 3. Commit, then open the copy in Claude and say "Republish the control panel". If the new page needs a capability the old one did not have, the setup skill lists them in its step 5.
 
 Improvements made in a company's copy come back the same way in reverse: put the placeholders back and keep company facts out.
