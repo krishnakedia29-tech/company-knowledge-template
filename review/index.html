@@ -1158,7 +1158,7 @@
   }
   function uploadRow(x) {
     const n = (x.proposal_ids || []).length;
-    const label = x.status === "converted" ? "Turned into " + n + " change" + (n === 1 ? "" : "s") : x.status === "reading" ? "Being read" : x.status === "dismissed" ? "Nothing new found" : "Waiting to be read";
+    const label = x.status === "converted" ? "Turned into " + n + " change" + (n === 1 ? "" : "s") : x.status === "dismissed" ? "Nothing new found" : n ? n + " change" + (n === 1 ? "" : "s") + " so far, more to come" : x.status === "reading" ? "Being read" : "Waiting to be read";
     return h("article", { class: "card", "data-upload": x.id },
       h("div", { class: "meta" }, h("span", { class: "pill plain" }, label), h("span", { class: "pill plain" }, x.doc_kind === "transcript" ? "Transcript" : "Document"),
         h("span", null, nameOf(x.created_by) + " \u00b7 " + fmtDate(x.created_at))),
