@@ -37,6 +37,7 @@ Then turn on auto-update for the `__SLUG__` marketplace in `/plugin`, under Mark
 
 ## Changing things
 
+- **A whole document or transcript:** add it on the control panel's Suggest a change tab. Claude reads it against the knowledge base and lists what is new under Review, marked Manual upload.
 - **A fact:** suggest it on the control panel. It is proposed, reviewed and written in like any other change. Admins can also edit a knowledge file directly and push; run `python3 ops/check_kb.py` first.
 - **The file structure** (a new file, moving a section, renaming): on the control panel's Files tab. It is carried out at the next write-in.
 - **Sources, rules, schedule:** on the control panel, not in files.

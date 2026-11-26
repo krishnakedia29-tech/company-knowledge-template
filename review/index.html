@@ -137,6 +137,7 @@
 
   textarea, input[type="text"], input[type="number"], input[type="date"], select { width: 100%; box-sizing: border-box; font: 400 15px/1.5 var(--font-body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
   textarea { min-height: 5.5rem; resize: vertical; }
+  input[type="file"] { font: 400 14px/1.5 var(--font-body); color: var(--fg); max-width: 100%; }
   label.field { display: grid; gap: 6px; font-weight: 500; }
   label.field small, .hint { font-weight: 400; color: var(--muted); font-size: 13px; }
   label.check { display: inline-flex; gap: 8px; align-items: center; font-weight: 500; }
@@ -191,7 +192,7 @@
     connectors: null, names: {}, ui: {}, view: "review", filter: "pending", srcFilter: "all", loaded: false, unavailable: false,
   };
   const VIEWS = ["review", "suggest", "files", "sources", "rules", "activity", "install"];
-  const KIND = { crm: "From the CRM", call: "From a call", doc: "From a document", web: "From a web page", suggestion: "Suggested on this page" };
+  const KIND = { crm: "From the CRM", call: "From a call", doc: "From a document", web: "From a web page", suggestion: "Suggested on this page", upload: "Uploaded on this page" };
   const TYPES = {
     "attio-crm": { label: "Attio clients", connector: "Attio", catchUp: false,
       description: "Companies marked as clients in Attio, with what they use and their status.",
@@ -306,7 +307,7 @@
     const meta = h("div", { class: "meta" },
       structure ? h("span", { class: "pill plain" }, "File structure") : h("span", { class: "pill " + (internal ? "internal" : "public") }, internal ? "Internal" : "Customer-facing"),
       v.confidence === "low" ? h("span", { class: "pill conf" }, "Low confidence") : v.confidence === "medium" ? h("span", { class: "pill conf" }, "Check before use") : null,
-      h("span", null, (src.kind === "suggestion" && p.suggested_by ? "Suggested by " + nameOf(p.suggested_by) : KIND[src.kind] || "From a source") + (src.name ? " (" + src.name + ")" : "") + (src.date ? " · " + fmtDate(src.date) : ""))
+      h("span", null, (src.kind === "suggestion" && p.suggested_by ? "Suggested by " + nameOf(p.suggested_by) : src.kind === "upload" && p.suggested_by ? "Uploaded by " + nameOf(p.suggested_by) : KIND[src.kind] || "From a source") + (src.name ? " (" + src.name + ")" : "") + (src.date ? " · " + fmtDate(src.date) : ""))
     );
     const moved = !rev && p.original && placeOf(p.original) !== placeOf(p) ? p.original : null;
     const where = h("p", { class: "where" }, structure ? "Files and sections of the knowledge base" : placeOf(v),
@@ -853,12 +854,17 @@
   function srcKey(p) {
     const s = p.source || {};
     if (s.kind === "suggestion") return "_suggestion";
+    if (s.kind === "upload") return "upload:" + (s.upload_id || s.title || "");
     if (s.id) return s.id;
     const byName = s.name && state.sources.find((x) => x.name === s.name);
     return byName ? byName.id : s.name ? "name:" + s.name : "_other";
   }
   function srcLabel(key, p) {
     if (key === "_suggestion") return "Suggested on this page";
+    if (key.startsWith("upload:")) {
+      const up = state.suggestions.find((x) => x.id === key.slice(7));
+      return "Manual upload: " + ((up && up.name) || (p && p.source && p.source.title) || "a document");
+    }
     const doc = state.sources.find((x) => x.id === key);
     if (doc) return doc.name || key;
     const s = (p && p.source) || {};
@@ -866,7 +872,7 @@
   }
   function srcOrder(key) {
     const doc = state.sources.find((x) => x.id === key);
-    return doc ? doc.order || 0 : key === "_suggestion" ? 900 : 950;
+    return doc ? doc.order || 0 : key.startsWith("upload:") ? 890 : key === "_suggestion" ? 900 : 950;
   }
 
   function reviewView() {
@@ -1014,6 +1020,155 @@
   }
 
   // ---------- suggest ----------
+  // A document or transcript added by hand. The page only pulls the text out of the file and stores it; a scheduled
+  // task reads it against the knowledge base and turns what is new into proposals, like any other source.
+  const PART_CHARS = 60000, MAX_CHARS = 600000;
+  const PDF_BASE = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load")); document.head.append(s); });
+  const xmlText = (s) => s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (m, x) => String.fromCodePoint(parseInt(x, 16))).replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(Number(d))).replace(/&amp;/g, "&");
+  // A .docx is a zip. Find word/document.xml in it and turn its paragraphs into lines.
+  async function docxText(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+    let i = u8.length - 22;
+    while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--;
+    if (i < 0) throw new Error("not a docx");
+    const count = dv.getUint16(i + 10, true);
+    let at = dv.getUint32(i + 16, true), xml = null;
+    for (let k = 0; k < count && dv.getUint32(at, true) === 0x02014b50; k++) {
+      const method = dv.getUint16(at + 10, true), size = dv.getUint32(at + 20, true), nameLen = dv.getUint16(at + 28, true), extraLen = dv.getUint16(at + 30, true), noteLen = dv.getUint16(at + 32, true), off = dv.getUint32(at + 42, true);
+      if (dec.decode(u8.subarray(at + 46, at + 46 + nameLen)) === "word/document.xml") {
+        const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+        const data = u8.subarray(start, start + size);
+        xml = method === 0 ? dec.decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+        break;
+      }
+      at += 46 + nameLen + extraLen + noteLen;
+    }
+    if (xml == null) throw new Error("not a docx");
+    return xml.split(/<\/w:p>/).map((para) => {
+      const head = para.match(/<w:pStyle w:val="(?:Heading|heading|Title)\s?(\d)?"/);
+      const body = xmlText(para.replace(/<w:tab\b[^>]*\/>/g, "\t").replace(/<w:(br|cr)\b[^>]*\/>/g, "\n").replace(/<\/w:tc>/g, "\t")).trim();
+      return body ? (head ? "#".repeat(Number(head[1]) || 1) + " " : /<w:numPr>/.test(para) ? "- " : "") + body : "";
+    }).filter(Boolean).join("\n");
+  }
+  async function pdfText(buf) {
+    if (!window.pdfjsLib) { await loadScript(PDF_BASE + "pdf.worker.min.js"); await loadScript(PDF_BASE + "pdf.min.js"); }
+    const lib = window.pdfjsLib;
+    lib.GlobalWorkerOptions.workerSrc = PDF_BASE + "pdf.worker.min.js";
+    const pdf = await lib.getDocument({ data: new Uint8Array(buf) }).promise;
+    const pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const c = await (await pdf.getPage(n)).getTextContent();
+      let line = "", y = null;
+      const rows = [];
+      for (const it of c.items) {
+        const iy = it.transform ? Math.round(it.transform[5]) : y;
+        if (y != null && iy !== y && line.trim()) { rows.push(line.trim()); line = ""; }
+        y = iy; line += it.str + (it.hasEOL ? " " : "");
+      }
+      if (line.trim()) rows.push(line.trim());
+      pages.push(rows.join("\n"));
+    }
+    return pages.join("\n\n");
+  }
+  // Subtitle files carry a number and a time range per line of speech; only the speech is worth keeping.
+  const cueText = (s) => s.split(/\r?\n/).filter((l) => !/^\s*\d+\s*$/.test(l) && !/-->/.test(l) && !/^WEBVTT/.test(l) && !/^NOTE\b/.test(l)).join("\n");
+  async function fileText(file) {
+    const ext = (file.name.match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toLowerCase();
+    if (ext === "docx") return docxText(await file.arrayBuffer());
+    if (ext === "pdf") return pdfText(await file.arrayBuffer());
+    if (["doc", "ppt", "pptx", "xls", "xlsx", "pages", "key", "odt", "rtf", "zip", "png", "jpg", "jpeg", "mp3", "mp4", "m4a", "wav"].includes(ext)) throw { kind: "type" };
+    const raw = await file.text();
+    if (ext === "vtt" || ext === "srt") return cueText(raw);
+    if (ext === "html" || ext === "htm") { const d = new DOMParser().parseFromString(raw, "text/html"); d.querySelectorAll("script, style").forEach((x) => x.remove()); return d.body ? d.body.innerText || d.body.textContent || "" : ""; }
+    return raw;
+  }
+  const tidy = (s) => String(s || "").replace(/\u0000/g, "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+
+  async function pickFile(u, file) {
+    if (!file) return;
+    Object.assign(u, { reading: true, error: "", fileName: file.name });
+    render();
+    try {
+      const text = tidy(await fileText(file));
+      if (state.ui._upload !== u) return;
+      if (!text) u.error = "No text was found in " + file.name + ". If it is a scan or an image, paste the text instead.";
+      else { u.content = text; if (!(u.name || "").trim()) u.name = file.name.replace(/\.[a-z0-9]+$/i, ""); }
+    } catch (e) {
+      if (state.ui._upload !== u) return;
+      u.error = e && e.kind === "type" ? "This page can't read that kind of file. Save it as a PDF, a Word .docx or a text file, or paste the text."
+        : "The text couldn't be read from " + file.name + ". Paste it into the box instead.";
+    }
+    u.reading = false;
+    render();
+  }
+  async function sendUpload(u) {
+    const content = tidy(u.content), name = (u.name || "").trim();
+    if (content.length < 80) { u.error = "Add a file or paste the text first."; return render(); }
+    if (!name) { u.error = "Give it a name, so reviewers know which document a change came from."; render(); return focusLater("upload-name"); }
+    if (content.length > MAX_CHARS) { u.error = "That is " + content.length.toLocaleString() + " characters, more than the " + MAX_CHARS.toLocaleString() + " this page takes at once. Split it and send the parts one after another."; return render(); }
+    u.busy = true; u.error = ""; render();
+    const id = "u-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 8).padEnd(6, "0");
+    const parts = [];
+    for (let i = 0; i < content.length; i += PART_CHARS) parts.push(content.slice(i, i + PART_CHARS));
+    try {
+      // The text goes in first, so the task never finds a document with half its text.
+      for (let n = 0; n < parts.length; n++) await state.db.doc("suggestions/" + id + "/parts/" + String(n + 1).padStart(4, "0")).set({ n: n + 1, text: parts[n] });
+      await state.db.doc("suggestions/" + id).set({ kind: "upload", doc_kind: u.docKind === "transcript" ? "transcript" : "document", name, text: (u.note || "").trim(), source: (u.source || "").trim(),
+        chars: content.length, parts: parts.length, status: "new", created_by: state.me, created_at: now() });
+      state.ui._upload = {};
+      toast("Sent. Claude reads it within the hour. What it finds shows up under Review, marked Manual upload.");
+    } catch (e) { u.busy = false; u.error = writeError(e); }
+    render();
+  }
+  function uploadCard(blocked) {
+    const u = ui("_upload");
+    const busy = !!u.busy || !!u.reading;
+    const kind = h("select", { id: "upload-kind", disabled: blocked || busy, onchange: (e) => { u.docKind = e.target.value; render(); } },
+      h("option", { value: "document", selected: u.docKind !== "transcript" }, "A document we wrote"),
+      h("option", { value: "transcript", selected: u.docKind === "transcript" }, "A call or meeting transcript"));
+    const file = h("input", { type: "file", id: "upload-file", disabled: blocked || busy, accept: ".txt,.md,.markdown,.vtt,.srt,.csv,.json,.html,.htm,.docx,.pdf,text/plain", onchange: (e) => pickFile(u, e.target.files && e.target.files[0]) });
+    const text = h("textarea", { id: "upload-text", disabled: blocked || busy, style: "min-height: 9rem", placeholder: "Or paste the text here.", oninput: (e) => { u.content = e.target.value; } });
+    text.value = u.content || "";
+    const name = h("input", { type: "text", id: "upload-name", disabled: blocked || busy, placeholder: u.docKind === "transcript" ? "For example: Call with Acme Bank, 24 November" : "For example: Campaigns product guide, November 2026", oninput: (e) => (u.name = e.target.value) });
+    name.value = u.name || "";
+    const note = h("input", { type: "text", id: "upload-note", disabled: blocked || busy, placeholder: "Optional. For example: this replaces what we say about Campaigns.", oninput: (e) => (u.note = e.target.value) });
+    note.value = u.note || "";
+    const chars = tidy(u.content).length;
+    return h("form", { class: "card", id: "upload-form", onsubmit: (e) => { e.preventDefault(); sendUpload(u); } },
+      h("h3", null, "Add a document or transcript"),
+      h("p", { class: "status" }, "Claude reads it against the knowledge base, works out what is new or out of date and where each point belongs, and lists every change under Review for approval. Nothing is written in until an editor approves it."),
+      h("div", { class: "grid2" },
+        h("label", { class: "field", for: "upload-kind" }, "What is it?", kind),
+        h("label", { class: "field", for: "upload-file" }, "File", h("small", null, "PDF, Word (.docx), text, Markdown or subtitles (.vtt, .srt)."), file)),
+      u.reading ? h("p", { class: "thinking", role: "status" }, "Reading " + u.fileName + "\u2026") : null,
+      text,
+      chars ? h("p", { class: "hint", id: "upload-size" }, (u.fileName ? "Read from " + u.fileName + ": " : "") + chars.toLocaleString() + " characters. Check it looks right before you send it.") : null,
+      h("label", { class: "field", for: "upload-name" }, "Name", h("small", null, "Shown on every change that comes from it."), name),
+      h("label", { class: "field", for: "upload-note" }, "Anything Claude should know?", note),
+      h("p", { class: "hint" }, u.docKind === "transcript"
+        ? "From a transcript Claude takes what the other side says as patterns for the internal call insights, and product facts only from what our own team says."
+        : "A document we wrote counts as confirmed, unless it says it is a draft."),
+      h("p", { class: "hint" }, "Everyone this page is shared with can open what it stores. The full text is deleted once Claude has read it, and only the changes and a short quote for each are kept."),
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "submit", disabled: blocked || busy }, "Send to Claude"),
+        chars || u.fileName ? h("button", { class: "btn quiet", type: "button", disabled: busy, onclick: () => { state.ui._upload = {}; render(); } }, "Clear") : null),
+      u.error ? h("p", { class: "error" }, u.error) : null);
+  }
+  function uploadRow(x) {
+    const n = (x.proposal_ids || []).length;
+    const label = x.status === "converted" ? "Turned into " + n + " change" + (n === 1 ? "" : "s") : x.status === "reading" ? "Being read" : x.status === "dismissed" ? "Nothing new found" : "Waiting to be read";
+    return h("article", { class: "card", "data-upload": x.id },
+      h("div", { class: "meta" }, h("span", { class: "pill plain" }, label), h("span", { class: "pill plain" }, x.doc_kind === "transcript" ? "Transcript" : "Document"),
+        h("span", null, nameOf(x.created_by) + " \u00b7 " + fmtDate(x.created_at))),
+      h("h3", null, x.name || "Untitled"),
+      h("p", { class: "where" }, "Manual upload" + (x.chars ? " \u00b7 " + Number(x.chars).toLocaleString() + " characters" : "") + (x.source ? " \u00b7 " + x.source : "")),
+      x.text ? h("p", { class: "text" }, x.text) : null,
+      x.note ? h("p", { class: "status" }, x.note) : null,
+      n ? h("div", { class: "actions" }, h("button", { class: "btn small", onclick: () => { state.view = "review"; state.filter = "pending"; state.srcFilter = "upload:" + x.id; render(); } }, "Show its changes under Review")) : null);
+  }
+
   function suggestView() {
     const s = ui("_suggest");
     const blocked = state.canWrite === false;
@@ -1029,7 +1184,7 @@
       try {
         await state.db.collection("suggestions").add({ text: t, source: (s.source || "").trim(), status: "new", created_by: state.me, created_at: now() });
         state.ui._suggest = {};
-        toast("Sent. It shows up under Review " + (schedule().apply_every || schedule().ingest_wakes ? "after the next run" : "within the hour") + ".");
+        toast("Sent. It shows up under Review within the hour.");
       } catch (err) { s.busy = false; s.error = writeError(err); }
       render();
     } },
@@ -1041,14 +1196,14 @@
         h("button", { class: "btn primary", type: "submit", disabled: blocked || s.busy }, "Send suggestion"),
         blocked ? h("p", { class: "status" }, "You can view this page but not suggest. Ask its owner for Contributor access.") : null),
       s.error ? h("p", { class: "error" }, s.error) : null);
-    const list = state.suggestions.slice(0, 50).map((x) => h("article", { class: "card" },
+    const list = state.suggestions.slice(0, 50).map((x) => x.kind === "upload" ? uploadRow(x) : h("article", { class: "card" },
       h("div", { class: "meta" },
         h("span", { class: "pill plain" }, x.status === "converted" ? "Turned into a proposal" : x.status === "dismissed" ? "Dismissed" : "Waiting"),
         h("span", null, nameOf(x.created_by) + " · " + fmtDate(x.created_at))),
       h("p", { class: "text" }, x.text || ""),
       x.source ? h("p", { class: "where" }, "Source: " + x.source) : null,
       x.note ? h("p", { class: "status" }, x.note) : null));
-    return [form, list.length ? h("p", { class: "eyebrow" }, "Recent suggestions") : null, ...list];
+    return [form, uploadCard(blocked), list.length ? h("p", { class: "eyebrow" }, "Recent suggestions and uploads") : null, ...list];
   }
 
   // ---------- sources ----------
@@ -1402,7 +1557,7 @@
       runs.append(h("div", { class: "run" },
         h("time", { datetime: r.started_at || "" }, fmtTime(r.started_at)),
         h("div", null,
-          h("div", { class: "meta" }, h("span", { class: "pill " + (r.status === "failed" ? "bad" : "good") }, r.status === "failed" ? "Failed" : "OK"), h("span", null, r.task === "apply" ? "Wrote changes" : "Checked sources")),
+          h("div", { class: "meta" }, h("span", { class: "pill " + (r.status === "failed" ? "bad" : "good") }, r.status === "failed" ? "Failed" : "OK"), h("span", null, r.task === "apply" ? "Wrote changes" : r.task === "convert" ? "Read suggestions and uploads" : "Checked sources")),
           h("p", null, r.summary || ""), counts ? h("p", { class: "status" }, counts) : null)));
     }
     out.push(runs);

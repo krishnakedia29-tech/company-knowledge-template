@@ -18,11 +18,11 @@ You run on a schedule with nobody watching. Write every proposal that a person a
 0. **Is a write-in due?** Get `config/settings` and `meta/apply` (it may not exist yet).
    - If `settings.schedule.apply_every` is not set, approved changes are written at every wake: go to step 1.
    - Otherwise approved changes are batched. You wake up every hour, but write only when that schedule says so or an editor pressed Write in now on the control panel. Write `{"schedule": <settings.schedule>, "last_run": <meta/apply.last_run or null>}` to a temporary JSON file and run `python3 ops/due.py --task apply < that-file`.
-   - If it prints `not due`, stop at once: reply with its line, and write nothing.
+   - If it prints `not due`, there is no write-in at this wake. Do only the first bullet of step 1 (suggestions and uploads), then stop: reply with its line and what you converted. If there was nothing to convert, write nothing.
    - If it prints `due`, set `meta/apply` to `{ "last_run": <now, as an ISO timestamp in UTC> }` before anything else, pinning `if_version` if the document exists, and remember the value it had. This marks the schedule slot or the request as answered, so the next wake does not repeat it. Then carry on, and mention its reason in the run summary when it says someone asked.
-1. Query `proposals` where `status` is `approved`, ordered by `reviewed_at`. Also query `suggestions` where `status` is `new`.
-   - If there are suggestions, convert them as described in "Converting suggestions" in `ops/ingest.md`, so a colleague's correction reaches the page without waiting for the next check of the sources.
-   - If there are no approved proposals, stop here: reply "Nothing to apply." Write no `runs` document unless you converted suggestions.
+1. Suggestions first, then proposals.
+   - Query `suggestions` where `status` is `new` or `reading`. If there are any, convert them as "Converting suggestions" and "Uploaded documents and transcripts" in `ops/ingest.md` say, so a colleague's correction or an uploaded document reaches the Review tab within the hour, whatever the schedules are. You do this at every wake, due or not. If you converted anything and write nothing in at this wake, write a `runs/<YYYYMMDD-HHMM>-convert` document: `{ task: "convert", started_at, finished_at, status: "ok", summary, counts: { suggestions_converted, proposals } }`, with a `summary` such as "Read 1 uploaded document and proposed 14 changes."
+   - Unless step 0 said `not due`, query `proposals` where `status` is `approved`, ordered by `reviewed_at`. If there are none, stop here: reply "Nothing to apply."
 2. Make sure you are on `main` and up to date: `git checkout main && git pull --ff-only`.
 3. Read `config/settings` and write its `rules` to a temporary JSON file, for example `/tmp/kb-rules.json`.
 4. For each approved proposal, in order:

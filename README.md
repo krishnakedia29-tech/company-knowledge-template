@@ -5,7 +5,7 @@ A self-updating knowledge base for Claude. It keeps your company's facts, positi
 **This is the one repository to copy for a new company.** Each company gets its own private copy, named `<company>-knowledge`, which holds that company's knowledge. This repository holds only the software, and stays company-neutral.
 
 - **One private repo per company** that installs as a Claude plugin, in claude.ai chat, Cowork, Desktop and Claude Code.
-- **Learns from your sources:** CRM, call recordings, a document folder, release notes, or any web page.
+- **Learns from your sources:** CRM, call recordings, a document folder, release notes, or any web page. Anyone can also hand it a document or a transcript directly.
 - **Nothing changes without a click.** New facts arrive as proposals on a control panel. Anyone you choose approves them in one click, with no GitHub needed. A reviewer can also give Claude context and have it revise a proposal before approving, and can reshape the files themselves from the same page: create a file, move a section, rename. The same panel manages sources, connectors, rules, how often sources are read, and catch-ups or full re-reads of a source.
 
 ## Start a new company
