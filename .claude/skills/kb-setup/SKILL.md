@@ -62,7 +62,7 @@ This also replaces `README.md`, which until now described the template, with the
 
 ## 5. Publish the control panel and seed it
 
-1. Publish `review/index.html` with the Artifact tool, `icon: "checklist"`, and these capabilities. Drop an `mcp` server the person has not connected.
+1. Publish `control-panel/index.html` with the Artifact tool, `icon: "checklist"`, and these capabilities. Drop an `mcp` server the person has not connected.
    ```json
    { "db": { "rules": [
        { "path": "proposals",   "read": "view", "write": "admin" },

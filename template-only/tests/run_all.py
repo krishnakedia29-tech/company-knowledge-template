@@ -32,13 +32,6 @@ ROOT = HERE.parent.parent
 results = []
 
 
-def first_existing(base: Path, *names: str) -> Path:
-    for n in names:
-        if (base / n).exists():
-            return base / n
-    sys.exit(f"ERROR: none of {names} found in {base}")
-
-
 def step(name, cmd, cwd=None, ok_code=0):
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     ok = r.returncode == ok_code
@@ -87,18 +80,18 @@ def main():
         tmp = Path(tmp)
         trial = tmp / "acme-knowledge"
         shutil.copytree(ROOT, trial, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-        setup = first_existing(trial, "template-only/setup.py", "ops/setup.py")
+        setup = trial / "template-only" / "setup.py"
         step("trial setup for a made-up company", [sys.executable, str(setup), "--company", "Acme", "--slug", "acme", "--products", "Acme Pay, Acme Lend"])
         r = step("trial copy: knowledge checks", [sys.executable, str(trial / "ops" / "check_kb.py"), str(trial)])
         left = [str(f.relative_to(trial)) for f in trial.rglob("*") if f.is_file() and f.suffix in {".md", ".json", ".yaml", ".html"}
                 and "template-only" not in f.parts and ".claude" not in f.parts and re.search(r"__(SLUG|COMPANY|PRODUCTS)__", f.read_text(encoding="utf-8"))]
         results.append(("trial copy: no placeholders left", not left))
         print(("PASS " if not left else "FAIL ") + "trial copy: no placeholders left" + (": " + ", ".join(left) if left else ""))
-        page = first_existing(trial, "control-panel/index.html", "review/index.html")
+        page = trial / "control-panel" / "index.html"
         page_and_uploads("trial copy", page, "Acme", ROOT / "ops", tmp)
 
         if copy:
-            page = first_existing(copy, "control-panel/index.html", "review/index.html")
+            page = copy / "control-panel" / "index.html"
             m = re.search(r'const COMPANY = "([^"]*)"', page.read_text(encoding="utf-8"))
             step(f"{copy.name}: knowledge checks", [sys.executable, str(copy / "ops" / "check_kb.py"), str(copy)])
             page_and_uploads(copy.name, page, m.group(1) if m else "", copy / "ops", tmp)

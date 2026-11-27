@@ -22,7 +22,7 @@ The source of truth Claude uses for anything about __COMPANY__: what the company
 | The facts themselves | `skills/__SLUG__-knowledge/references/` |
 | What the two scheduled tasks do | `ops/ingest.md` (reads sources, proposes changes) and `ops/apply.md` (writes approved changes here) |
 | How each kind of source is read | `ops/sources/` |
-| The control panel's source code | `review/index.html` |
+| The control panel's source code | `control-panel/index.html` |
 
 ## Install
 
@@ -42,8 +42,8 @@ Then turn on auto-update for the `__SLUG__` marketplace in `/plugin`, under Mark
 - **The file structure** (a new file, moving a section, renaming): on the control panel's Files tab. It is carried out at the next write-in.
 - **Sources, rules, schedule:** on the control panel, not in files.
 - **A new kind of source:** add an adapter in `ops/sources/` modelled on the existing ones, then add the source on the control panel.
-- **How the control panel looks:** the blocks marked `theme` (fonts, colors, shapes) and `logo` at the top of `review/index.html` are yours to restyle.
-- **The control panel page:** edit `review/index.html`, commit, then open this repository in Claude and say "Republish the control panel". The published page does not follow the repository by itself.
+- **How the control panel looks:** the blocks marked `theme` (fonts, colors, shapes) and `logo` at the top of `control-panel/index.html` are yours to restyle.
+- **The control panel page:** edit `control-panel/index.html`, commit, then open this repository in Claude and say "Republish the control panel". The published page does not follow the repository by itself.
 - **The scheduled tasks:** only their owner can change, pause or run them, from the links on the Activity tab.
 
 ## Where the software comes from

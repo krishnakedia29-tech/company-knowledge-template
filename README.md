@@ -67,7 +67,7 @@ Worth knowing from the start:
 - Ingest and apply are Claude scheduled tasks on the admin's account. They use that person's claude.ai connectors, so there are no API keys or servers to run. Only that person can change or run them.
 - Both tasks wake every hour and stop within seconds when nothing is due. How often the work really happens is set on the control panel, so nobody edits a task to change a schedule.
 - The control panel's data (proposals, sources, rules, history) lives in the page's own database, not in the repository.
-- The published control panel does not follow `review/index.html` by itself. After changing that file, republish the page.
+- The published control panel does not follow `control-panel/index.html` by itself. After changing that file, republish the page.
 - `references/INDEX.md` tells ingest where each kind of fact belongs, so every company can shape its knowledge base its own way.
 - Day to day, Claude loads only the skill's description, then the files a task needs.
 
@@ -75,7 +75,7 @@ Worth knowing from the start:
 
 | Path | What it is | Changes per company? |
 |---|---|---|
-| `review/index.html` | The control panel page | The company name and slug, filled in by setup, and two marked blocks a company may restyle: `theme` (fonts, colors, shapes) and `logo` |
+| `control-panel/index.html` | The control panel page | The company name and slug, filled in by setup, and two marked blocks a company may restyle: `theme` (fonts, colors, shapes) and `logo` |
 | `ops/ingest.md`, `ops/apply.md` | Instructions the two scheduled tasks follow | No |
 | `ops/sources/` | How each kind of source is read | Only when a company adds its own source type |
 | `ops/due.py`, `ops/check_kb.py` | The schedule gate and the checks before every commit | No |

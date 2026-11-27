@@ -31,7 +31,7 @@ TOKEN_COMPANY = "__" + "COMPANY__"  # spelled in two parts so setup.py never fil
 TOKEN_SLUG = "__" + "SLUG__"
 BLOCKS = ("theme", "logo")
 
-PAGE = "review/index.html"
+PAGE = "control-panel/index.html"
 # Shared files, copied as they are. Folders are copied file by file, and a copy's extra files in them are kept.
 SHARED_FILES = [
     "ops/ingest.md", "ops/apply.md", "ops/due.py", "ops/check_kb.py", "ops/upload_file.py", "ops/update_page.py",
@@ -39,7 +39,7 @@ SHARED_FILES = [
 ]
 SHARED_FOLDERS = ["ops/sources"]
 # Where things used to be. A copy that still has the old path is moved to the new one before anything else.
-MOVED = {}
+MOVED = {"review/index.html": "control-panel/index.html"}
 # Files that no longer exist in a company's copy.
 GONE = ["ops/setup.py", "ops/README.company.md"]
 

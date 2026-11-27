@@ -3,7 +3,7 @@
 Bring a newer control panel page from the template into this company's copy, keeping
 what is this company's own: its name, its slug, its theme and its logo.
 
-    python3 ops/update_page.py <path to the template's review/index.html>
+    python3 ops/update_page.py <path to the template's control-panel/index.html>
     python3 ops/update_page.py --selftest
 
 The page has two blocks a company restyles, marked in the HTML:
@@ -69,7 +69,7 @@ def main():
         return selftest()
     if len(args) != 1:
         sys.exit(__doc__)
-    target = ROOT / "review" / "index.html"
+    target = ROOT / "control-panel" / "index.html"
     target.write_text(update(target.read_text(encoding="utf-8"), Path(args[0]).read_text(encoding="utf-8")), encoding="utf-8")
     print(f"Updated {target.relative_to(ROOT)}. Commit it, then republish the control panel.")
 

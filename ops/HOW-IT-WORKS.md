@@ -16,7 +16,7 @@ Nothing reaches the knowledge base without a person approving it.
 |---|---|---|---|
 | Knowledge files | The facts, as Markdown files | `skills/<slug>-knowledge/references/` in the repository | The apply task, from approved proposals. An admin can also edit and push. |
 | Knowledge skill | Tells Claude when and how to use the files. `INDEX.md` lists every file, what it holds and who may see it | `skills/<slug>-knowledge/` | Rarely changed |
-| Control panel page | The page people review on | A private page (an artifact) on claude.ai. Its source code is `review/index.html` | Someone publishes a new version from the repository |
+| Control panel page | The page people review on | A private page (an artifact) on claude.ai. Its source code is `control-panel/index.html` | Someone publishes a new version from the repository |
 | Control panel database | Proposals, suggestions, sources, rules, schedules, run history | Inside the control panel page, not in the repository | Reviewers through the page, and the two tasks |
 | Ingest task | Reads the sources and writes proposals. It never touches the files | A Claude scheduled task on one person's account (claude.ai/code/routines) | Its owner, on the task's page |
 | Apply task | Writes approved proposals into the files and commits to `main` | Same place | Its owner, on the task's page |
@@ -158,9 +158,9 @@ The tasks record when they last worked in `meta/ingest` and `meta/apply`, which 
 - **Knowledge files and everyone's Claude: automatic.** The apply task commits, and plugin sync does the rest.
 - **The control panel's data: live.** Proposals, sources, rules and run history are in the page's own database. Reviewers and the tasks write to it directly. None of it is in the repository.
 - **The page's map of the knowledge base: automatic.** After every write-in, the apply task refreshes `meta/kb`, the list of files and sections that Revise with Claude uses.
-- **The control panel page itself: manual.** Nothing links the published page to `review/index.html`. The page changes only when someone publishes a new version.
+- **The control panel page itself: manual.** Nothing links the published page to `control-panel/index.html`. The page changes only when someone publishes a new version.
 
-To change the page, edit `review/index.html` in the repository, commit, then open the repository in Claude and say "Republish the control panel". The company's look (fonts, colors, shapes) is the block marked `theme` at the top of that file, and its logo is the block marked `logo`; everything else is the same for every company. If someone changes the published page directly, copy that change back into the repository afterwards, or the next publish from the repository will undo it. The scheduled tasks cannot do either: they can write to the page's database, but they cannot read or publish the page.
+To change the page, edit `control-panel/index.html` in the repository, commit, then open the repository in Claude and say "Republish the control panel". The company's look (fonts, colors, shapes) is the block marked `theme` at the top of that file, and its logo is the block marked `logo`; everything else is the same for every company. If someone changes the published page directly, copy that change back into the repository afterwards, or the next publish from the repository will undo it. The scheduled tasks cannot do either: they can write to the page's database, but they cannot read or publish the page.
 
 ## The database
 
@@ -203,7 +203,7 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 | A check, catch-up or resync you asked for has not started | Requests are picked up when the task next wakes | Wait for the next wake. The Activity tab says when the task wakes. |
 | Revise with Claude is missing and the button says "Edit, then approve" | The page was published without permission to ask Claude, or you declined it | Republish the page with the capabilities listed in the setup skill, or use Edit |
 | The page says "Open this page in Claude" | It only loads inside Claude, signed in to an account it is shared with | Open it from claude.ai, and check it is shared with you |
-| The page behaves differently from `review/index.html` | The page was changed without the repository, or the other way round | Bring them back in line and republish |
+| The page behaves differently from `control-panel/index.html` | The page was changed without the repository, or the other way round | Bring them back in line and republish |
 | The repository has the change but someone's Claude does not | Their plugin has not updated | Organization sync or plugin auto-update, as the Install tab describes |
 
 ## Files in `ops/`
