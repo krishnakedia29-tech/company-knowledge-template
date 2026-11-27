@@ -57,7 +57,7 @@ This also replaces `README.md`, which until now described the template, with the
 - Delete the starter files (`company.md`, `products.md`, `voice.md`) that imported files already cover. Then rewrite `INDEX.md` so every file has an accurate row; write **Holds** from each file's real headings, because ingest routes facts by it.
 - Merge rules from an existing `SKILL.md` (voice, what never to claim, how to work with other skills) into the new one. Keep its four standard sections: How to use it, Lines that are never crossed, When the knowledge base has no answer, and When something new or corrected comes up.
 - Remove instructions that describe an old manual update process (copying folders, uploading zips, version markers). Changes now go through the control panel.
-- Other company skills that should ship with the knowledge base go into `skills/<name>/`. Delete any copies of knowledge files they carry, and make them read `<slug>-knowledge`.
+- Other company skills that should ship with the knowledge base go into `skills/<name>/`, each with its own guides in a `references/` folder next to its `SKILL.md`. Delete any copies of knowledge files they carry: every fact lives once, in `<slug>-knowledge`. Make each of them tell Claude to load the `<slug>-knowledge` skill for facts and voice, by its name. Do not point at its folder by path: in claude.ai chat a skill can only reach its own folder, so a path into another skill's folder does not work there.
 - Run `python3 ops/check_kb.py` and fix every error. For a file over the size budget, offer to split it by moving whole sections into new files, then update INDEX.md and every cross-reference.
 
 ## 5. Publish the control panel and seed it
