@@ -78,23 +78,40 @@ Worth knowing from the start:
 | `review/index.html` | The control panel page | The company name and slug, filled in by setup, and two marked blocks a company may restyle: `theme` (fonts, colors, shapes) and `logo` |
 | `ops/ingest.md`, `ops/apply.md` | Instructions the two scheduled tasks follow | No |
 | `ops/sources/` | How each kind of source is read | Only when a company adds its own source type |
-| `ops/due.py`, `ops/check_kb.py`, `ops/setup.py` | The schedule gate, the checks before every commit, and the one-time fill-in | No |
+| `ops/due.py`, `ops/check_kb.py` | The schedule gate and the checks before every commit | No |
 | `ops/upload_file.py` | Puts files attached on the control panel back together for the task to read | No |
 | `ops/update_page.py` | Brings a newer page in from this template, keeping the company's name, theme and logo | No |
 | `ops/HOW-IT-WORKS.md` | The plain-words explanation of every part, for anyone new | No |
 | `.claude/skills/kb-setup/` | The setup and repair skill | No |
 | `skills/__SLUG__-knowledge/` | Starter knowledge files | Yes: this becomes the company's knowledge |
-| `kb.yaml`, `.claude-plugin/`, `ops/README.company.md` | Company settings, plugin manifest and the company's README | Yes, filled in by setup |
+| `kb.yaml`, `.claude-plugin/` | Company settings and plugin manifest | Yes, filled in by setup |
+| `template-only/` | What only this template needs: `setup.py` (fills in a new copy), `README.company.md` (becomes the copy's README), `seed.yaml` (starting rules, schedule and sources), `update_copy.py` (updates a copy) and `tests/`. Setup removes this folder from a company's copy | Not in a copy |
 
 ## Updating a company's copy
 
-A company's repo is a copy, not a fork, so it does not follow this repository by itself. To bring a newer version of the software into an existing copy:
+A company's repo is a copy, not a fork, so it does not follow this repository by itself. A copy is this template minus the `template-only/` folder, so bringing a newer version of the software into it is one command, run from a checkout of this template:
 
-1. Copy `ops/ingest.md`, `ops/apply.md`, `ops/due.py`, `ops/check_kb.py`, `ops/upload_file.py`, `ops/update_page.py`, `ops/HOW-IT-WORKS.md`, `ops/sources/` and `.claude/skills/kb-setup/` across as they are. Keep any source adapters the company added.
-2. Run `python3 ops/update_page.py <path to this template's review/index.html>` in the copy. It brings the new page in and keeps the company's name, slug, theme and logo.
-3. Commit, then open the copy in Claude and say "Republish the control panel". If the new page needs a capability the old one did not have, the setup skill lists them in its step 5.
+```bash
+python3 template-only/update_copy.py <path to the company's repository>
+```
 
-Improvements made in a company's copy come back the same way in reverse: put the placeholders back and keep company facts out.
+It copies every shared file across and keeps what is the company's own: its knowledge and other skills, its settings, its README, any source adapters it added, and its name, theme and logo in the control panel page. Then, in the copy: run `python3 ops/check_kb.py`, commit, and say "Republish the control panel" to Claude if the update reported that the page changed.
+
+To see whether a copy is in step, without changing anything:
+
+```bash
+python3 template-only/update_copy.py <path to the company's repository> --check
+```
+
+Improvements made in a company's copy come back by hand: copy the file into this template, put the placeholders back and keep company facts out.
+
+## Tests
+
+```bash
+python3 template-only/tests/run_all.py
+```
+
+runs every script's self-test, a trial setup for a made-up company, and the control panel test in a real browser. Add `--copy <path to a company's repository>` to test that copy too. See `template-only/tests/README.md`.
 
 ## Requirements
 

@@ -1,0 +1,40 @@
+# Starting values for a new company's control panel: rules, schedule and sources.
+# The setup skill reads this once, when it seeds the control panel. After that these are
+# edited on the control panel itself, and this file is removed from the company's copy.
+rules:
+  max_proposals_per_run: 25
+  file_budget_kb: 20
+  banned_text: []
+  never_record:
+    - Deal values, contract values, pricing and forecasts
+    - Investor-update material
+    - Personal contact details (emails, phone numbers)
+    - Preferences that apply to one piece only
+    - Anything unconfirmed, unless labelled unverified with who should confirm it
+schedule:
+  # How often sources are read. Modes: hours (hours: 1-12), daily (at), weekly (day 0=Sunday, at), paused.
+  # Editable on the control panel's Activity tab; the task wakes hourly and ops/due.py decides.
+  ingest_every: { mode: daily, at: "03:00", tz: UTC }
+  # Shown to reviewers as when approved changes are written in.
+  apply: Every hour
+  # Optional: batch the write-ins instead of writing at every hourly wake. Same shape as ingest_every;
+  # daily also takes days (0 = Sunday). Editors can then press "Write in now" on the control panel.
+  # apply_every: { mode: daily, at: "09:00", tz: UTC, days: [1, 2, 3, 4, 5] }
+# One entry per source; /kb-setup asks which to turn on. "type" picks ops/sources/<type>.md.
+sources: []
+#  - id: crm-clients
+#    name: CRM clients
+#    type: attio-crm
+#    settings: { lifecycle_value: Customer, former_value: Churned, fields: { industry: "", products: "", since: "" } }
+#  - id: calls
+#    name: Calls
+#    type: attio-calls
+#    settings: { skip_titles: ["1:1", "standup"], max_calls_per_run: 15 }
+#  - id: shared-documents
+#    name: Shared documents
+#    type: google-drive
+#    settings: { folder_id: "" }
+#  - id: release-notes
+#    name: Release notes
+#    type: web-page
+#    settings: { url: "https://example.com/changelog/llms.txt" }

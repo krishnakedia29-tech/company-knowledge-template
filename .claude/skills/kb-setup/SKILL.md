@@ -17,6 +17,7 @@ When you finish, the company has:
 - If `git remote get-url origin` names the template itself (a repository called `company-knowledge-template`) and not a company's own copy, stop. The template stays blank. Point the person to "Start a new company" in its README to make their copy first, and offer to run the `gh repo create` line there for them if `gh` is signed in. Creating a repo is visible to their organization, so show the owner, the name `<slug>-knowledge` and that it will be private, and get a yes first.
 - If `skills/__SLUG__-knowledge` exists, this is a fresh copy: do every step.
 - If it does not, setup already ran. Ask what to repair (republish the control panel, recreate the scheduled tasks, add a source), and do only that part.
+- To bring in a newer version of the software into a copy that is already set up: get a checkout of the template (`git clone` it next to this repository), and from that checkout run `python3 template-only/update_copy.py <path to this repository>`. It copies every shared file across and keeps this company's name, theme, logo, knowledge and settings. Then run `python3 ops/check_kb.py` here, commit and push, and republish the control panel if the update said the page changed. Running it with `--check` first shows what would change.
 - If the person already gave the company name and slug, do not ask again.
 
 ## 1. Check the ground
@@ -45,7 +46,7 @@ Sources always start from the day they are added. Older material comes in only w
 ## 3. Fill in the company
 
 ```bash
-python3 ops/setup.py --company "<Company>" --slug <slug> --products "<Product A, Product B>"
+python3 template-only/setup.py --company "<Company>" --slug <slug> --products "<Product A, Product B>"
 ```
 
 This also replaces `README.md`, which until now described the template, with the company's own README. Then replace `<owner>` in `README.md` with the GitHub owner.
@@ -81,7 +82,7 @@ This also replaces `README.md`, which until now described the template, with the
    The publish result names each connector's display name. The page calls them as "Attio" and "Google Drive"; if a display name differs, fix the page's calls and publish again.
 2. Replace `__REVIEW_URL__` with the page URL in `kb.yaml`, `README.md` and `skills/<slug>-knowledge/SKILL.md`.
 3. Seed the page's database with ArtifactData, in one `batch`:
-   - `config/settings`: `{ rules: <kb.yaml seed.rules>, schedule: { ingest_every: <seed.schedule.ingest_every, with tz set to the person's time zone, e.g. Asia/Kolkata>, apply: <when the apply task really runs, in plain words; "Every hour" for the default in step 7>, ingest_url: "", apply_url: "" }, repo_url: "https://github.com/<owner>/<repo>" }`. Ask how often to read the sources (every few hours, daily at a time, weekly, or only on request) and their time zone, or use daily at 03:00 local.
+   - `config/settings`: `{ rules: <rules in template-only/seed.yaml>, schedule: { ingest_every: <schedule.ingest_every in the same file, with tz set to the person's time zone, e.g. Asia/Kolkata>, apply: <when the apply task really runs, in plain words; "Every hour" for the default in step 7>, ingest_url: "", apply_url: "" }, repo_url: "https://github.com/<owner>/<repo>" }`. Ask how often to read the sources (every few hours, daily at a time, weekly, or only on request) and their time zone, or use daily at 03:00 local.
    - Ask whether approved changes should be written in within the hour (the default) or batched, for example on weekdays at 9:00. To batch, add `apply_every` to `schedule`, in the same shape as `ingest_every` (`daily` also takes `days`, with 0 for Sunday: `{ mode: "daily", at: "09:00", tz, days: [1, 2, 3, 4, 5] }`), and set `apply` to the same thing in plain words. The Approved tab then shows editors a Write in now button for anything that can't wait.
    - `meta/kb`: the map of the knowledge base that Revise with Claude reads to know which files and sections a change can go to. Build it from the files as they are now, exactly as step 7 of `ops/apply.md` describes: `{ files: { "<path under references/>": { holds, audience, sections, sample, format } }, routing, source, updated_at }`. The apply task refreshes it after every push, so seed it here only once.
    - `sources/<id>` per chosen source: `{ name, type, enabled: true, description, guidelines, never_record: [], settings, order }`. Use the defaults for the type: short plain-English description and guidelines that a non-technical colleague understands.
@@ -91,8 +92,10 @@ This also replaces `README.md`, which until now described the template, with the
 
 ## 6. Commit and push
 
+First remove the `template-only/` folder (`rm -rf template-only`). It holds what only the template needs: the setup script, the starting values you have now used, and the template's tests. A company's copy is the template without it.
+
 ```bash
-python3 ops/check_kb.py && git add -A && git commit -m "Set up the <Company> knowledge base" && git push origin HEAD:main
+rm -rf template-only && python3 ops/check_kb.py && git add -A && git commit -m "Set up the <Company> knowledge base" && git push origin HEAD:main
 ```
 
 Push to `main` itself; browser sessions otherwise default to a `claude/` branch. Do not add branch protection to `main`, because the apply task pushes to it.

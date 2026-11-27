@@ -2,13 +2,15 @@
 """
 Turn this template copy into one company's knowledge base, in place.
 
-    python3 ops/setup.py --company "Acme" --slug acme --products "Acme Pay, Acme Lend"
-    python3 ops/setup.py --selftest
+    python3 template-only/setup.py --company "Acme" --slug acme --products "Acme Pay, Acme Lend"
+    python3 template-only/setup.py --selftest
 
 Names the knowledge skill <slug>-knowledge and fills __COMPANY__, __SLUG__ and
 __PRODUCTS__. __REVIEW_URL__ stays until the control panel is published.
 README.md, which describes the template itself, is replaced by the company's
-own README (ops/README.company.md).
+own README (template-only/README.company.md). The template-only/ folder itself is
+left in place: the setup skill still needs seed.yaml from it, and removes the folder
+before the first commit.
 Standard library only.
 """
 
@@ -36,15 +38,18 @@ def setup(root: Path, company: str, slug: str, products: str):
     values = {"__COMPANY__": company, "__SLUG__": slug, "__PRODUCTS__": products}
     for f in root.rglob("*"):
         rel = f.relative_to(root)
-        if not f.is_file() or rel.parts[0] in SKIP or f.suffix not in TEXT or rel == Path("ops/setup.py"):
+        if not f.is_file() or rel.parts[0] in SKIP or f.suffix not in TEXT:
             continue
         text = f.read_text(encoding="utf-8")
         for k, v in values.items():
             text = text.replace(k, v)
         f.write_text(text, encoding="utf-8")
-    company_readme = root / "ops" / "README.company.md"
+    company_readme = root / "template-only" / "README.company.md"
     if company_readme.exists():
-        company_readme.replace(root / "README.md")
+        text = company_readme.read_text(encoding="utf-8")
+        for k, v in values.items():
+            text = text.replace(k, v)
+        (root / "README.md").write_text(text, encoding="utf-8")
 
 
 def selftest():
@@ -60,7 +65,7 @@ def selftest():
         assert not leftovers, f"unfilled placeholders: {leftovers}"
         assert (dest / "skills/acme-knowledge/SKILL.md").read_text().startswith("---\nname: acme-knowledge\n")
         assert (dest / "README.md").read_text().startswith("# Acme knowledge base\n"), "the company README should replace the template's"
-        assert not (dest / "ops/README.company.md").exists()
+        assert "__" + "COMPANY__" not in (dest / "README.md").read_text(), "the company README should be filled in"
         assert "__SLUG__" in (dest / ".claude/skills/kb-setup/SKILL.md").read_text(), "setup skill must stay untouched"
         check = lambda: subprocess.run([sys.executable, str(dest / "ops/check_kb.py"), str(dest)], capture_output=True, text=True)
         r = check()
