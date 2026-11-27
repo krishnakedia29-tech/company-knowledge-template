@@ -10,6 +10,29 @@ The source of truth Claude uses for anything about __COMPANY__: what the company
 2. **Nobody edits them by hand day to day.** Claude reads the company's sources on a schedule and proposes changes on the control panel. A person approves each one. Approved changes are then written into the files here.
 3. **The control panel is where everything happens:** __REVIEW_URL__
 
+## Map of this repository
+
+```
+README.md                    this page
+HOW-IT-WORKS.md              the full explanation, in plain words
+kb.yaml                      settings: the company name and the link to the control panel
+scheduled-tasks.json         a record of the two scheduled tasks
+skills/                      what Claude installs for everyone
+  __SLUG__-knowledge/        THE KNOWLEDGE BASE
+    SKILL.md                 how Claude uses it
+    knowledge/               the facts: INDEX.md, one file per topic, internal/
+control-panel/
+  index.html                 the control panel page people review on
+ops/                         only what the two scheduled tasks follow and run
+  ingest.md                  task 1: read the sources, propose changes
+  apply.md                   task 2: write approved changes into the knowledge
+  sources/                   how each kind of source is read
+.claude/skills/kb-setup/     the setup and repair skill
+.claude-plugin/              tells Claude this repository is a plugin
+```
+
+**Why the knowledge sits under `skills/`.** Claude can only open files that are inside a skill folder, and a skill's folder must carry the skill's name. So the knowledge base is itself a skill, and the company's other skills take their facts from it by loading it. There is one copy of every fact.
+
 ## Where things are
 
 | What | Where |

@@ -8,6 +8,37 @@ A self-updating knowledge base for Claude. It keeps your company's facts, positi
 - **Learns from your sources:** CRM, call recordings, a document folder, release notes, or any web page. Anyone can also hand it a document or a transcript directly.
 - **Nothing changes without a click.** New facts arrive as proposals on a control panel. Anyone you choose approves them in one click, with no GitHub needed. A reviewer can also give Claude context and have it revise a proposal before approving, and can reshape the files themselves from the same page: create a file, move a section, rename. The same panel manages sources, connectors, rules, how often sources are read, and catch-ups or full re-reads of a source.
 
+## Map of this repository
+
+```
+README.md                    this page
+HOW-IT-WORKS.md              the full explanation, in plain words
+kb.yaml                      the company's settings (name, link to its control panel)
+skills/                      what Claude installs for everyone
+  __SLUG__-knowledge/        THE KNOWLEDGE BASE (the folder takes the company's name)
+    SKILL.md                 how Claude uses it
+    knowledge/               the facts: INDEX.md, one file per topic, internal/
+control-panel/
+  index.html                 the control panel page people review on
+ops/                         only what the two scheduled tasks follow and run
+  ingest.md                  task 1: read the sources, propose changes
+  apply.md                   task 2: write approved changes into the knowledge
+  sources/                   how each kind of source is read
+  due.py  check_kb.py  upload_file.py
+.claude/skills/kb-setup/     the setup and repair skill
+.claude-plugin/              tells Claude this repository is a plugin
+template-only/               what only this template needs; not in a company's copy
+  setup.py                   fills in a new copy
+  README.company.md          becomes the copy's README
+  seed.yaml                  starting rules, schedule and sources
+  update_copy.py             brings a copy up to date with this template
+  tests/                     every test, and one command to run them
+```
+
+A company's copy is this repository minus `template-only/`. Everything under `ops/`, `control-panel/`, `HOW-IT-WORKS.md` and the setup skill is the same in every copy; in the control panel page a company keeps its own name and two marked blocks, `theme` (fonts, colors, shapes) and `logo`.
+
+**Why the knowledge sits under `skills/`.** Claude can only open files that are inside a skill folder, and a skill's folder must carry the skill's name. So the knowledge base is itself a skill, and the company's other skills take their facts from it by loading it. There is one copy of every fact.
+
 ## Start a new company
 
 Pick a path. Both end in the same setup.
@@ -70,22 +101,6 @@ Worth knowing from the start:
 - The published control panel does not follow `control-panel/index.html` by itself. After changing that file, republish the page.
 - `knowledge/INDEX.md` tells ingest where each kind of fact belongs, so every company can shape its knowledge base its own way.
 - Day to day, Claude loads only the skill's description, then the files a task needs.
-
-## What is in this repository
-
-| Path | What it is | Changes per company? |
-|---|---|---|
-| `control-panel/index.html` | The control panel page | The company name and slug, filled in by setup, and two marked blocks a company may restyle: `theme` (fonts, colors, shapes) and `logo` |
-| `ops/ingest.md`, `ops/apply.md` | Instructions the two scheduled tasks follow | No |
-| `ops/sources/` | How each kind of source is read | Only when a company adds its own source type |
-| `ops/due.py`, `ops/check_kb.py` | The schedule gate and the checks before every commit | No |
-| `ops/upload_file.py` | Puts files attached on the control panel back together for the task to read | No |
-| `ops/update_page.py` | Brings a newer page in from this template, keeping the company's name, theme and logo | No |
-| `HOW-IT-WORKS.md` | The plain-words explanation of every part, for anyone new | No |
-| `.claude/skills/kb-setup/` | The setup and repair skill | No |
-| `skills/__SLUG__-knowledge/` | Starter knowledge files | Yes: this becomes the company's knowledge |
-| `kb.yaml`, `.claude-plugin/` | Company settings and plugin manifest | Yes, filled in by setup |
-| `template-only/` | What only this template needs: `setup.py` (fills in a new copy), `README.company.md` (becomes the copy's README), `seed.yaml` (starting rules, schedule and sources), `update_copy.py` (updates a copy) and `tests/`. Setup removes this folder from a company's copy | Not in a copy |
 
 ## Updating a company's copy
 

@@ -217,7 +217,6 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 | `sources/` | How each kind of source is read. One file per kind. A new kind of source needs a file here |
 | `due.py` | Decides whether a task that just woke has work to do |
 | `upload_file.py` | Puts a message's attached files back together for the task to read, turning office files into pages |
-| `update_page.py` | Brings a newer control panel page in from the template, keeping this company's name, theme and logo |
 | `check_kb.py` | The checks before every commit |
 
 A record of the two tasks as setup created them is in `scheduled-tasks.json`, at the top of the repository.
