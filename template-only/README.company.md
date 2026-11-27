@@ -2,7 +2,7 @@
 
 The source of truth Claude uses for anything about __COMPANY__: what the company is, its products, its clients, what shipped when, and how it sounds. It installs as a Claude plugin, so everyone's Claude answers from the same facts.
 
-**New here? Read [How the knowledge base works](ops/HOW-IT-WORKS.md).** It explains every part in plain words.
+**New here? Read [How the knowledge base works](HOW-IT-WORKS.md).** It explains every part in plain words.
 
 ## The three things to know
 

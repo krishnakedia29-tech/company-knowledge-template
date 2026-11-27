@@ -44,7 +44,7 @@ Never run setup in this repository itself. It is the blank that copies are made 
 
 ## How it works
 
-**The full explanation, in plain words, is in [ops/HOW-IT-WORKS.md](ops/HOW-IT-WORKS.md).** It ships inside every company's copy. The outline:
+**The full explanation, in plain words, is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).** It ships inside every company's copy. The outline:
 
 Each company has four parts:
 
@@ -81,7 +81,7 @@ Worth knowing from the start:
 | `ops/due.py`, `ops/check_kb.py` | The schedule gate and the checks before every commit | No |
 | `ops/upload_file.py` | Puts files attached on the control panel back together for the task to read | No |
 | `ops/update_page.py` | Brings a newer page in from this template, keeping the company's name, theme and logo | No |
-| `ops/HOW-IT-WORKS.md` | The plain-words explanation of every part, for anyone new | No |
+| `HOW-IT-WORKS.md` | The plain-words explanation of every part, for anyone new | No |
 | `.claude/skills/kb-setup/` | The setup and repair skill | No |
 | `skills/__SLUG__-knowledge/` | Starter knowledge files | Yes: this becomes the company's knowledge |
 | `kb.yaml`, `.claude-plugin/` | Company settings and plugin manifest | Yes, filled in by setup |

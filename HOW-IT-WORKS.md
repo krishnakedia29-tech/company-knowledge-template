@@ -208,6 +208,8 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 
 ## Files in `ops/`
 
+`ops/` holds only what the two scheduled tasks follow and run. It is the same in every company's copy.
+
 | File | What it is |
 |---|---|
 | `ingest.md` | What the ingest task does, step by step |
@@ -217,5 +219,5 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 | `upload_file.py` | Puts a message's attached files back together for the task to read, turning office files into pages |
 | `update_page.py` | Brings a newer control panel page in from the template, keeping this company's name, theme and logo |
 | `check_kb.py` | The checks before every commit |
-| `routines.json` | A record of the two tasks as they were created, if setup saved one |
-| `HOW-IT-WORKS.md` | This file |
+
+A record of the two tasks as setup created them is in `scheduled-tasks.json`, at the top of the repository.

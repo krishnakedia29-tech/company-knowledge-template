@@ -110,7 +110,7 @@ Use the RemoteTrigger tool (load the `schedule` skill for the request shape). At
 | `<Company> knowledge: apply` | hourly at :00 (`0 * * * *`); with `schedule.apply_every` set it writes only when that says so or an editor presses Write in now | Opus | Bash, Read, Write, Edit, Glob, Grep, ArtifactData, ToolSearch | `Follow ops/apply.md in this repository exactly. Commit and push to the main branch itself, not to a new branch. If there is nothing approved and no new suggestion, stop immediately.` |
 
 - New tasks get every connector on the account by default. Check the create result: ingest should list only the connectors its sources need, and apply none. If apply lists any, send an update with `clear_mcp_connections: true`, because apply handles text that came from outside and should have no tools beyond the repo and the page.
-- Save both request bodies as `ops/routines.json`, commit and push.
+- Save both request bodies as `scheduled-tasks.json` at the top of the repository, commit and push.
 - Write each task's link (`https://claude.ai/code/routines/<id>`) into `config/settings.schedule.ingest_url` and `apply_url`, so the Activity tab can open them and the Approved tab's "Write in now" card can link to the apply task.
 - Keep both tasks hourly. The page's buttons (Check sources now, Write in now, resync and catch-up requests) are only picked up when a task wakes.
   - To write approved changes in less often, set `schedule.apply_every` (step 5) and leave the apply task hourly.
