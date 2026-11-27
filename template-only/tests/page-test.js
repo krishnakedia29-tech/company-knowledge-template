@@ -153,7 +153,7 @@ const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); 
   check("files tab lists the files with their sections", (await page3.locator("article[data-file]").count()) === 3 && (await page3.locator('article[data-file="internal/call-insights.md"]').innerText()).includes("Objections"));
   await page3.evaluate(() => { window.__nextAnswer = { title: "Create a partners file", why: "Partner facts get their own place.", note: "Two steps.", steps: [
     { do: "create_file", file: "partners.md", title: "Partners", holds: "Partner names and what each does", read_when: "Partner questions", audience: "customer-facing" },
-    { do: "move_section", from: "references/internal/call-insights.md", section: "## Objections", to: "partners.md" }] }; });
+    { do: "move_section", from: "knowledge/internal/call-insights.md", section: "## Objections", to: "partners.md" }] }; });
   await page3.fill("#structure-ask", "Make a partners file and move Objections there.");
   await page3.getByRole("button", { name: "Draft the plan" }).click();
   await page3.locator("#structure-plan").waitFor();

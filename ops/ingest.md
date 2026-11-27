@@ -5,7 +5,7 @@ You run on a schedule with nobody watching. Read what is new in each enabled sou
 ## What you work with
 
 - `kb.yaml`: only `slug` and `review_page` (the control panel URL) matter to you.
-- `skills/<slug>-knowledge/references/INDEX.md`: every knowledge file, what it **Holds**, and its **Audience**. Route every fact through it.
+- `skills/<slug>-knowledge/knowledge/INDEX.md`: every knowledge file, what it **Holds**, and its **Audience**. Route every fact through it.
 - `ops/sources/<type>.md`: how to read each source type.
 - `ops/upload_file.py`: puts a file someone uploaded on the control panel back together so you can read it.
 - The control panel database, through the **ArtifactData** tool with `url` = `review_page`. People manage everything here, so it overrides any defaults you know:
@@ -115,7 +115,7 @@ Document id: `p-<YYYYMMDD>-<6 lowercase letters or digits>`.
 | Field | Value |
 |---|---|
 | `title` | One plain-English line a non-technical reviewer understands, e.g. "Add Acme Bank as a client using the Campaigns product" |
-| `file` | Path relative to `references/`, exactly as in INDEX.md, e.g. `internal/clients.md` |
+| `file` | Path relative to `knowledge/`, exactly as in INDEX.md, e.g. `internal/clients.md` |
 | `section` | The `##` heading it goes under, text only |
 | `change` | `add`, `edit` or `remove`. The control panel and apply may also write `split` and `restructure`, and the control panel may add `new_file` to an `add`. You never write those. |
 | `position` | Optional, `top` for newest-first files |

@@ -83,6 +83,12 @@ def run(template: Path, copy: Path, check: bool) -> list:
             if not check:
                 (copy / new).parent.mkdir(parents=True, exist_ok=True)
                 (copy / old).rename(copy / new)
+    m = re.search(r"^slug:\s*(\S+)", (copy / "kb.yaml").read_text(encoding="utf-8"), re.M)
+    skill = copy / "skills" / f"{m.group(1) if m else ''}-knowledge"
+    if (skill / "references").is_dir() and not (skill / "knowledge").exists():
+        notes.append(f"moved: {skill.relative_to(copy).as_posix()}/references -> knowledge (check the copy's own SKILL.md files for mentions of the old name)")
+        if not check:
+            (skill / "references").rename(skill / "knowledge")
     for gone in GONE:
         if (copy / gone).exists():
             notes.append(f"no longer used: {gone}")

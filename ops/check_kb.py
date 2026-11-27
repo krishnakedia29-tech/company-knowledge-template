@@ -24,7 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-KNOWLEDGE_DIR = "references"  # the folder inside skills/<slug>-knowledge/ that holds the knowledge files
+KNOWLEDGE_DIR = "knowledge"  # the folder inside skills/<slug>-knowledge/ that holds the knowledge files
 
 PLACEHOLDER = re.compile(r"__(SLUG|COMPANY|PRODUCTS|REVIEW_URL)__")
 

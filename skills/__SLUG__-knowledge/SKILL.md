@@ -9,14 +9,14 @@ __COMPANY__'s confirmed facts, positioning, clients and voice in one place. Your
 
 ## How to use it
 
-1. **Read `references/INDEX.md` first.** It lists every file, what it holds, when to read it, and who may see it. Load only the files the task needs.
+1. **Read `knowledge/INDEX.md` first.** It lists every file, what it holds, when to read it, and who may see it. Load only the files the task needs.
 2. **Write** from those files. If a format or design skill applies, follow it for layout and this skill for every fact, name, number and sentence of copy.
 3. **Deliver** with a short note naming anything the reader should verify before it goes out, and any placeholder you left.
 
 ## Lines that are never crossed
 
 - Never invent features, figures, customer names, quotes or dates. If the knowledge base does not hold what the piece needs, leave a clearly marked placeholder such as `[CONFIRM: uptime figure]` and say so in the note.
-- Files marked **internal** in INDEX.md (everything under `references/internal/`) inform your thinking but never appear in customer-facing content: no client names, deal details, call quotes or internal figures from them, unless a customer-facing file also states the same fact.
+- Files marked **internal** in INDEX.md (everything under `knowledge/internal/`) inform your thinking but never appear in customer-facing content: no client names, deal details, call quotes or internal figures from them, unless a customer-facing file also states the same fact.
 - Respect every "unverified" and "confirm before use" label in the files.
 - Where a website, a document or a connector disagrees with these files, these files win. Mention the conflict in your note.
 

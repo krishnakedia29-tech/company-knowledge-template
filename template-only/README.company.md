@@ -6,7 +6,7 @@ The source of truth Claude uses for anything about __COMPANY__: what the company
 
 ## The three things to know
 
-1. **The facts are files in this repository**, under `skills/__SLUG__-knowledge/references/`. `INDEX.md` in that folder lists every file, what it holds, and whether it is internal or may be quoted to customers.
+1. **The facts are files in this repository**, under `skills/__SLUG__-knowledge/knowledge/`. `INDEX.md` in that folder lists every file, what it holds, and whether it is internal or may be quoted to customers.
 2. **Nobody edits them by hand day to day.** Claude reads the company's sources on a schedule and proposes changes on the control panel. A person approves each one. Approved changes are then written into the files here.
 3. **The control panel is where everything happens:** __REVIEW_URL__
 
@@ -19,7 +19,7 @@ The source of truth Claude uses for anything about __COMPANY__: what the company
 | What is never recorded, and banned text | Control panel, Rules tab |
 | When sources are read and when changes are written in, and the run history | Control panel, Activity tab. It also links to the two scheduled tasks |
 | Who may approve | The people the control panel is shared with as Editor, in its Share menu |
-| The facts themselves | `skills/__SLUG__-knowledge/references/` |
+| The facts themselves | `skills/__SLUG__-knowledge/knowledge/` |
 | What the two scheduled tasks do | `ops/ingest.md` (reads sources, proposes changes) and `ops/apply.md` (writes approved changes here) |
 | How each kind of source is read | `ops/sources/` |
 | The control panel's source code | `control-panel/index.html` |

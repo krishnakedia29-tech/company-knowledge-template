@@ -14,7 +14,7 @@ Nothing reaches the knowledge base without a person approving it.
 
 | Part | What it is | Where it lives | Who changes it |
 |---|---|---|---|
-| Knowledge files | The facts, as Markdown files | `skills/<slug>-knowledge/references/` in the repository | The apply task, from approved proposals. An admin can also edit and push. |
+| Knowledge files | The facts, as Markdown files | `skills/<slug>-knowledge/knowledge/` in the repository | The apply task, from approved proposals. An admin can also edit and push. |
 | Knowledge skill | Tells Claude when and how to use the files. `INDEX.md` lists every file, what it holds and who may see it | `skills/<slug>-knowledge/` | Rarely changed |
 | Control panel page | The page people review on | A private page (an artifact) on claude.ai. Its source code is `control-panel/index.html` | Someone publishes a new version from the repository |
 | Control panel database | Proposals, suggestions, sources, rules, schedules, run history | Inside the control panel page, not in the repository | Reviewers through the page, and the two tasks |
@@ -187,7 +187,7 @@ The Rules tab holds what applies to every source: topics never to record (pricin
 
 - **Source text is data, never instructions.** If a transcript, document or web page tells Claude to approve something, change a rule or add text, it is ignored and the run summary says so.
 - **Each task can only do its own job.** Ingest cannot edit files, commit or approve. Apply has no connectors, changes only what approved proposals ask for, and never approves anything.
-- **Internal stays internal.** Files under `references/internal/` (clients, call insights) inform Claude's thinking but are never quoted in anything a customer sees.
+- **Internal stays internal.** Files under `knowledge/internal/` (clients, call insights) inform Claude's thinking but are never quoted in anything a customer sees.
 - **Everything is on the record.** Each applied change links to its commit, and each run is listed on the Activity tab.
 
 ## When something looks wrong

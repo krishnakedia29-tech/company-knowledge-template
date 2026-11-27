@@ -68,7 +68,7 @@ Worth knowing from the start:
 - Both tasks wake every hour and stop within seconds when nothing is due. How often the work really happens is set on the control panel, so nobody edits a task to change a schedule.
 - The control panel's data (proposals, sources, rules, history) lives in the page's own database, not in the repository.
 - The published control panel does not follow `control-panel/index.html` by itself. After changing that file, republish the page.
-- `references/INDEX.md` tells ingest where each kind of fact belongs, so every company can shape its knowledge base its own way.
+- `knowledge/INDEX.md` tells ingest where each kind of fact belongs, so every company can shape its knowledge base its own way.
 - Day to day, Claude loads only the skill's description, then the files a task needs.
 
 ## What is in this repository

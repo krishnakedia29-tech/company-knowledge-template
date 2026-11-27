@@ -71,13 +71,13 @@ def selftest():
         r = check()
         assert r.returncode == 0, r.stdout + r.stderr
         assert "__REVIEW_URL__" in r.stdout, "check_kb should warn about the unfilled review URL"
-        (dest / "skills/acme-knowledge/references/stray.md").write_text("x")
+        (dest / "skills/acme-knowledge/knowledge/stray.md").write_text("x")
         r = check()
         assert r.returncode == 1 and "stray.md is not listed" in r.stdout, r.stdout
-        (dest / "skills/acme-knowledge/references/stray.md").unlink()
+        (dest / "skills/acme-knowledge/knowledge/stray.md").unlink()
         rules = Path(tmp) / "rules.json"
         rules.write_text('{"banned_text": ["\\u2014"], "file_budget_kb": 20}')
-        (dest / "skills/acme-knowledge/references/releases.md").write_text("# x\n\nA \u2014 B\n", encoding="utf-8")
+        (dest / "skills/acme-knowledge/knowledge/releases.md").write_text("# x\n\nA \u2014 B\n", encoding="utf-8")
         r = subprocess.run([sys.executable, str(dest / "ops/check_kb.py"), str(dest), "--rules", str(rules)], capture_output=True, text=True)
         assert r.returncode == 1 and "banned text" in r.stdout, r.stdout
         try:

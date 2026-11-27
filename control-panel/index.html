@@ -493,7 +493,7 @@
   const isInternal = (aud) => /^internal\b/i.test(String(aud || "").trim());
   const stop = (s) => (/[.!?]$/.test(String(s || "").trim()) ? String(s).trim() : String(s || "").trim() + ".");
   const quote = (s) => "\u201c" + s + "\u201d";
-  const cleanPath = (f) => String(f == null ? "" : f).trim().replace(/^\/?(skills\/[^/]+\/)?references\//, "");
+  const cleanPath = (f) => String(f == null ? "" : f).trim().replace(/^\/?(skills\/[^/]+\/)?(knowledge|references)\//, "");
   function newFileProblems(f, nf, files) {
     const out = [];
     if (!FILE_RE.test(f || "")) out.push("A file name is lowercase letters, digits and hyphens and ends in .md, for example partners.md or internal/partners.md.");
@@ -694,7 +694,7 @@
     const out = [h("p", { class: "note" }, "These are the files of the knowledge base and the sections in each. New facts are routed to a file by what it holds." + (state.canEdit ? " To put a proposed change into a new file, use Revise with Claude on its card under Review." : ""))];
     if (!kbKnown()) out.push(h("div", { class: "empty" }, h("strong", null, "No list of files yet"), "It appears here after the next write-in."));
     for (const [f, d] of Object.entries(files)) {
-      const link = repo && !d.pending ? repo.replace(/\/$/, "") + "/blob/main/skills/" + SLUG + "-knowledge/references/" + f : null;
+      const link = repo && !d.pending ? repo.replace(/\/$/, "") + "/blob/main/skills/" + SLUG + "-knowledge/knowledge/" + f : null;
       out.push(h("article", { class: "card", "data-file": f },
         h("div", { class: "meta" }, d.audience ? h("span", { class: "pill " + (isInternal(d.audience) ? "internal" : "public") }, isInternal(d.audience) ? "Internal" : "Customer-facing") : null,
           d.pending ? h("span", { class: "pill plain" }, "Created at the next write-in") : null),
