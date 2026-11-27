@@ -1,0 +1,9 @@
+WEBVTT
+
+1
+00:00:01.000 --> 00:00:04.000
+Buyer: We need failover between two providers and we do not have it across channels yet.
+
+2
+00:00:05.000 --> 00:00:09.000
+Acme: Connect routes across providers and channels with automatic failover.

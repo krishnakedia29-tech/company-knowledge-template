@@ -3,6 +3,7 @@
 Checks the knowledge base before every commit. Exit code 1 means do not commit.
 
     python3 ops/check_kb.py [repo_root] [--rules rules.json]
+    python3 ops/check_kb.py --selftest
 
 Errors: a SKILL.md with bad frontmatter, a file listed in INDEX.md that does not
 exist, a knowledge file missing from INDEX.md, an internal/ file not marked
@@ -18,8 +19,12 @@ Standard library only, so it runs anywhere Python 3 does.
 import argparse
 import json
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+KNOWLEDGE_DIR = "references"  # the folder inside skills/<slug>-knowledge/ that holds the knowledge files
 
 PLACEHOLDER = re.compile(r"__(SLUG|COMPANY|PRODUCTS|REVIEW_URL)__")
 
@@ -87,7 +92,67 @@ def check_index(refs: Path, errors: list):
             errors.append(f"{rel} is not listed in INDEX.md")
 
 
+def selftest():
+    """Builds a tiny knowledge base in a temporary folder and checks that each rule catches what it should."""
+    def run(root, *extra):
+        r = subprocess.run([sys.executable, __file__, str(root), *extra], capture_output=True, text=True)
+        return r.returncode, r.stdout + r.stderr
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        skill = root / "skills" / "acme-knowledge"
+        refs = skill / KNOWLEDGE_DIR
+        (refs / "internal").mkdir(parents=True)
+        (root / "kb.yaml").write_text('company: Acme\nslug: acme\nfile_budget_kb: 1\nbanned_text: ["\\u2014"]\n', encoding="utf-8")
+        (skill / "SKILL.md").write_text('---\nname: acme-knowledge\ndescription: "Facts about Acme."\n---\n# Acme\n', encoding="utf-8")
+        index = "| File | Holds | Read when | Audience |\n|---|---|---|---|\n| `products.md` | Products | Always | customer-facing |\n| `internal/clients.md` | Clients | Accounts | internal |\n"
+        (refs / "INDEX.md").write_text(index, encoding="utf-8")
+        (refs / "products.md").write_text("# Products\n\n## Products\n\n- One.\n", encoding="utf-8")
+        (refs / "internal" / "clients.md").write_text("# Clients\n", encoding="utf-8")
+
+        code, out = run(root)
+        assert code == 0 and "OK: acme-knowledge passes (0 warning(s))" in out, out
+        # a file that INDEX.md does not list
+        (refs / "stray.md").write_text("x", encoding="utf-8")
+        code, out = run(root)
+        assert code == 1 and "stray.md is not listed in INDEX.md" in out, out
+        (refs / "stray.md").unlink()
+        # a listed file that does not exist
+        (refs / "INDEX.md").write_text(index + "| `gone.md` | Nothing | Never | customer-facing |\n", encoding="utf-8")
+        code, out = run(root)
+        assert code == 1 and "INDEX.md lists gone.md, which does not exist" in out, out
+        # an internal file marked customer-facing
+        (refs / "INDEX.md").write_text(index.replace("| internal |", "| customer-facing |"), encoding="utf-8")
+        code, out = run(root)
+        assert code == 1 and "is under internal/ but marked" in out, out
+        (refs / "INDEX.md").write_text(index, encoding="utf-8")
+        # banned text, from kb.yaml and from a rules file that overrides it
+        (refs / "products.md").write_text("# Products\n\nA \u2014 B\n", encoding="utf-8")
+        code, out = run(root)
+        assert code == 1 and "contains banned text" in out, out
+        rules = root / "rules.json"
+        rules.write_text('{"banned_text": ["never appears"], "file_budget_kb": 1}', encoding="utf-8")
+        code, out = run(root, "--rules", str(rules))
+        assert code == 0, out
+        # a file over the size budget is a warning, not an error
+        (refs / "products.md").write_text("# Products\n\n" + "word " * 400, encoding="utf-8")
+        code, out = run(root)
+        assert code == 0 and "BUDGET" in out and "products.md" in out, out
+        # an unfilled placeholder is a warning
+        (refs / "products.md").write_text("# __" + "COMPANY__ products\n", encoding="utf-8")
+        code, out = run(root)
+        assert code == 0 and "unfilled placeholder" in out, out
+        (refs / "products.md").write_text("# Products\n", encoding="utf-8")
+        # a skill whose name does not match its folder
+        (skill / "SKILL.md").write_text('---\nname: other\ndescription: "x"\n---\n', encoding="utf-8")
+        code, out = run(root)
+        assert code == 1 and "must match its folder" in out, out
+    print("selftest OK")
+
+
 def main():
+    if "--selftest" in sys.argv:
+        return selftest()
     ap = argparse.ArgumentParser()
     ap.add_argument("root", nargs="?", default=".")
     ap.add_argument("--rules", type=Path)
@@ -96,7 +161,7 @@ def main():
     errors, warnings = [], []
 
     slug = kb_setting(root, "slug", "")
-    refs = root / "skills" / f"{slug}-knowledge" / "references"
+    refs = root / "skills" / f"{slug}-knowledge" / KNOWLEDGE_DIR
     rules = json.loads(args.rules.read_text(encoding="utf-8")) if args.rules else {}
     budget_kb = int(rules.get("file_budget_kb") or kb_setting(root, "file_budget_kb", "20"))
     banned = rules.get("banned_text", json.loads(kb_setting(root, "banned_text", "[]")))

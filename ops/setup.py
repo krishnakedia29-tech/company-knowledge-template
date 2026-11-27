@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 TEXT = {".md", ".json", ".yaml", ".html", ".py"}
-SKIP = {".git", ".claude"}  # the setup skill documents the placeholders, so leave it alone
+SKIP = {".git", ".claude", "template-only"}  # the setup skill documents the placeholders; template-only holds tests and binary fixtures
 
 
 def setup(root: Path, company: str, slug: str, products: str):
